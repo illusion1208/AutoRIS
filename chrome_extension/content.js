@@ -640,12 +640,19 @@
     let currentSection = "";
 
     for (const line of lines) {
+      if (/^(?:KỸ\s*THUẬT|MÔ\s*TẢ|Người\s*ký|Kỹ\s*thuật\s*viên)\b/i.test(line) ||
+          /^(?:--|—|-)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Màng\s+phổi|Xương\s+và\s+phần\s+mềm|Động\s+mạch\s+vành|Động\s+mạch\s+chủ|Tuyến\s+thượng\s+thận)/i.test(line)) {
+        if (currentSection !== "conclusion") {
+          currentSection = "other";
+        }
+        continue;
+      }
       if (/^(?:--|—|-)?\s*Phổi\s*phải\s*:/i.test(line)) {
         currentSection = "right";
-        rawRightLungLines.push(line);
+        rawRightLungLines.push(line.replace(/\s*(?:--|—)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Xương\s+và\s+phần\s+mềm|Động\s+mạch)[\s\S]*$/i, ""));
       } else if (/^(?:--|—|-)?\s*Phổi\s*trái\s*:/i.test(line)) {
         currentSection = "left";
-        rawLeftLungLines.push(line);
+        rawLeftLungLines.push(line.replace(/\s*(?:--|—)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Xương\s+và\s+phần\s+mềm|Động\s+mạch)[\s\S]*$/i, ""));
       } else if (/^(?:--|—|-)?\s*Kết\s*luận\s*:/i.test(line)) {
         currentSection = "conclusion";
         const afterColon = line.replace(/^(?:--|—|-)?\s*Kết\s*luận\s*:\s*/i, "").trim();

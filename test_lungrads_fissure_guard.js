@@ -257,6 +257,82 @@ Nốt vôi hoá phổi phải (Lung-RADS 1).`;
   assert(fixed.includes("Rãnh liên thuỳ chếch có 1 nốt vôi hoá kích thước 3×2 mm."), "Phải tách được câu bằng dấu chấm câu tiếng Trung (。) và chuẩn hoá 3mm×2mm -> 3×2 mm");
 });
 
+// Case 19: Ca fb_20261110_022249 & fb_20261110_021637 - Chống bịa nốt vôi hoá từ "No significant calcification in the coronary arteries" & Chống lặp đoạn Trung thất/Động mạch vành
+runTest("Ca fb_20261110_022249 & fb_20261110_021637: Chống bịa nốt vôi hoá từ mạch vành & xoá dòng mẫu RIS lặp lại", () => {
+  const rawInput = `Bilateral thoracic cavity is symmetrical. The texture of both lungs was partially clear. Bilateral lung exhibits lucent areas with air content.双肺多发结节，分别为：left lower lobe/posterior basal segment（SE3，IM206）见Solid结节，大小约4mm×3mm，可见Undefined征象。right upper lobe/apical segment（SE3，IM448）见Solid结节，大小约3mm×3mm，可见Undefined征象。right upper lobe/posterior segment（SE3，IM373）见Pure ground glass结节，大小约4mm×3mm，可见Undefined征象。right lower lobe/superior segment（SE3，IM268）见Solid结节，大小约4mm×3mm，可见Undefined征象。right lower lobe/superior segment（SE3，IM319）见Solid结节，大小约3mm×3mm，可见Undefined征象。Trachea and bronchi are unobstructed. No obvious abnormalities in the esophagus. No enlarged lymph nodes in the hilum and mediastinum. No significant calcification in the coronary arteries. Normal cardiomegaly size. No significant pleural effusion in the chest cavity. No obvious abnormalities in the soft tissues of the chest wall. Localized pleural thickening on the right side.`;
+  const aiReport = `KỸ THUẬT: Chụp CLVT (từ 1- 32 dãy) lồng ngực, độ dày lớp cắt 1.25mm không tiêm thuốc cản quang.  
+MÔ TẢ:
+-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 3×3 mm (đường kính trung bình 3 mm); 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 3.5 mm). Thuỳ dưới có 2 nốt đặc, nốt lớn kích thước 4×4 mm (đường kính trung bình 4 mm). Có 1 nốt vôi hoá. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ dưới có 1 nốt đặc kích thước 4×3 mm (đường kính trung bình 3.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Trung thất cân đối. Không thấy khối choán chỗ hay hạch to trong trung thất.
+-- Không thấy tràn khí, tràn dịch khoang màng phổi hai bên. Dày màng phổi khu trú bên phải. 
+-- Xương và phần mềm thành ngực không thấy bất thường. 
+-- Động mạch vành: Không thấy hình cản quang vôi hoá 
+-- Động mạch chủ ngực: không thấy hình ảnh phình, vôi hóa.
+Kết luận:
+Hình ảnh vài nốt đặc và kính mờ hai phổi (Lung-RADS 2). Nốt vôi hoá phổi phải (Lung-RADS 1).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, rawInput);
+  assert(!fixed.includes("vôi hoá") && !fixed.includes("vôi hóa"), "Bản gốc không có nốt vôi hoá thì kết quả không được có vôi hoá");
+  assert(!fixed.includes("Trung thất cân đối"), "Không được chứa dòng Trung thất gây lặp trên RIS");
+  assert(!fixed.includes("KỸ THUẬT:"), "Không được chứa dòng KỸ THUẬT");
+  assert(fixed.includes("Hình ảnh vài nốt đặc và kính mờ hai phổi (Lung-RADS 2)."), "Giữ nguyên kết luận Lung-RADS 2 chuẩn");
+});
+
+// Case 20: Ca fb_20261107_045634 - "phổi trái có vôi hoá đâu?"
+runTest("Ca fb_20261107_045634: Phổi trái không có vôi hoá trong bản gốc -> Xoá vôi hoá phổi trái và sửa Kết luận về phổi phải", () => {
+  const rawInput = `Multiple nodules are found in the lungs. 
+Solid nodule measuring 3×2mm, left upper lobe/apicoposterior segment  (SE304, IM80). 
+Calcified nodule measuring 3×3mm, right upper lobe/anterior segment  (SE304, IM136). 
+Calcified nodule measuring 4×4mm, right middle lobe/medial segment  (SE304, IM286).`;
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt vôi hoá kích thước 3×3 mm. Thuỳ giữa có 1 nốt vôi hoá kích thước 4×4 mm. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 1 nốt đặc kích thước 3×2 mm (đường kính trung bình 2.5 mm). Có 1 nốt vôi hoá. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ trên phổi trái (Lung-RADS 2). Vài nốt vôi hoá hai phổi (Lung-RADS 1).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, rawInput);
+  const pTrai = fixed.split("\n")[1];
+  assert(!pTrai.includes("vôi hoá"), "Phổi trái tuyệt đối không được có nốt vôi hoá");
+  assert(fixed.includes("Vài nốt vôi hoá phổi phải (Lung-RADS 1)."), "Kết luận phải sửa 'hai phổi' thành 'phổi phải'");
+});
+
+// Case 21: Ca fb_20261110_010651 - "đường kính trung bình dưới 6mm là Lungrads 2 chứ"
+runTest("Ca fb_20261110_010651: Nốt đặc 6x4mm (đường kính trung bình 5mm < 6mm) tự động hạ từ Lung-RADS 3 về Lung-RADS 2 và gộp câu", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 6×4 mm (đường kính trung bình 5 mm), co kéo màng phổi; 2 nốt đặc, nốt lớn kích thước 3×3 mm (đường kính trung bình 3 mm); 1 nốt vôi hoá kích thước 3×2 mm. Thuỳ dưới có 1 nốt đặc kích thước 27×19 mm (đường kính trung bình 23 mm), bờ tua gai, thùy múi, co kéo màng phổi, giãn phế quản trong nốt. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 1 nốt vôi hoá kích thước 3×3 mm. Thuỳ dưới có 1 nốt kính mờ kích thước 6×4 mm (đường kính trung bình 5 mm); 1 nốt vôi hoá kích thước 3×3 mm. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi phải (Lung-RADS 4X). Nốt đặc thuỳ trên phổi phải (Lung-RADS 3). Nốt kính mờ thuỳ dưới phổi trái (Lung-RADS 2). Vài nốt vôi hoá hai phổi (Lung-RADS 1).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(!fixed.includes("Lung-RADS 3"), "Không được còn Lung-RADS 3 vì đường kính trung bình 5mm < 6mm");
+  assert(fixed.includes("Nốt đặc thuỳ trên phổi phải và nốt kính mờ thuỳ dưới phổi trái (Lung-RADS 2)."), "Phải hạ về Lung-RADS 2 và gộp chung câu với nốt kính mờ thuỳ dưới phổi trái");
+});
+
+// Case 22: Ca fb_20261105_014457 - "kích thước này là Lungrads 4B chứ" (14x12mm = 13mm kèm co kéo màng phổi)
+runTest("Ca fb_20261105_014457: Nốt đặc 14x12mm (đường kính trung bình 13mm) kèm co kéo màng phổi tự động nâng từ 4A lên 4B", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 6×4 mm (đường kính trung bình 5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 1 nốt đặc kích thước 14×12 mm (đường kính trung bình 13 mm), co kéo màng phổi. Ngoài ra thuỳ trên có 3 nốt đặc, nốt lớn kích thước 4×4 mm (đường kính trung bình 4 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ trên phổi trái (Lung-RADS 4A). Vài nốt đặc và kính mờ hai phổi (Lung-RADS 2).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("Hình ảnh nốt đặc thuỳ trên phổi trái (Lung-RADS 4B)."), "Phải nâng từ Lung-RADS 4A lên Lung-RADS 4B");
+});
+
+// Case 23: Ca fb_20261107_031118 & fb_20261107_024759 - Xoá "Ngoài ra" khi chuyển thuỳ khác & rút gọn câu kết luận
+runTest("Ca fb_20261107_031118 & fb_20261107_024759: Xoá 'Ngoài ra' khi chuyển sang thuỳ dưới & rút gọn 'hai phổi và hình ảnh'", () => {
+  const aiReport = `-- Phổi phải: Thuỳ dưới có 4 nốt đặc, nốt lớn kích thước 4×3 mm (đường kính trung bình 3.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 2 nốt đặc, nốt lớn kích thước 4×2 mm (đường kính trung bình 3 mm). Ngoài ra thuỳ dưới có 3 nốt đặc, nốt lớn kích thước 5×4 mm (đường kính trung bình 4.5 mm). Dày màng phổi khu trú bên trái. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh vài nốt kính mờ hai phổi và hình ảnh vài nốt đặc hai phổi (Lung-RADS 2).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(!fixed.includes("Ngoài ra thuỳ dưới"), "Phải xoá 'Ngoài ra' khi chuyển từ thuỳ trên sang thuỳ dưới");
+  assert(fixed.includes("Thuỳ dưới có 3 nốt đặc"), "Phải bắt đầu câu thuỳ dưới bằng 'Thuỳ dưới có'");
+  assert(!fixed.includes("Dày màng phổi khu trú"), "Phải xoá câu dày màng phổi khu trú khỏi dòng nhu mô phổi");
+  assert(fixed.includes("Hình ảnh vài nốt kính mờ và nốt đặc hai phổi (Lung-RADS 2)."), "Phải rút gọn câu kết luận");
+});
+
 console.log("======================================================");
 console.log(`KẾT QUẢ KIỂM THỬ: ${passed}/${total} test cases passed.`);
 if (passed === total) {

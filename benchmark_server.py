@@ -641,6 +641,27 @@ def call_qwen_secretary(current_mota: str, current_ketluan: str, command: str) -
     }
 
 # Closed-loop learning & AI Proxy via VPS
+def clean_lung_rads_few_shot(doctor_text):
+    if not doctor_text:
+        return ""
+    text = doctor_text.strip()
+    text = re.sub(r'\n*\s*Người\s+ký[\s\S]*$', '', text, flags=re.IGNORECASE).strip()
+    parts = re.split(r'(?:^|\n)\s*(?:--|—|-)?\s*(?:KẾT\s*LUẬN|Kết\s*luận)\s*[:：]?\s*', text, flags=re.IGNORECASE)
+    if len(parts) >= 2:
+        mota_raw = parts[0]
+        kl_raw = parts[1].strip()
+        lung_lines = []
+        for line in mota_raw.split("\n"):
+            l = line.strip()
+            if not l:
+                continue
+            if re.match(r'^(?:--|—|-)?\s*Phổi\s*(?:phải|trái)\s*:', l, flags=re.IGNORECASE):
+                l = re.sub(r'\s*(?:--|—)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Xương\s+và\s+phần\s+mềm|Động\s+mạch)[\s\S]*$', '', l, flags=re.IGNORECASE).strip()
+                lung_lines.append(l)
+        if lung_lines and kl_raw:
+            return "\n".join(lung_lines) + "\nKết luận:\n" + kl_raw
+    return text
+
 def get_golden_few_shots(limit=3):
     examples = []
     candidate_paths = [
@@ -656,10 +677,11 @@ def get_golden_few_shots(limit=3):
                     try:
                         d = json.loads(line)
                         if d.get("raw_input") and d.get("doctor_final"):
+                            clean_doc = clean_lung_rads_few_shot(d["doctor_final"])
                             examples.append({
                                 "id": d.get("id", ""),
                                 "raw": d["raw_input"].strip(),
-                                "doctor": d["doctor_final"].strip()
+                                "doctor": clean_doc
                             })
                             if len(examples) >= limit:
                                 break
@@ -1002,19 +1024,20 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             apk_mtime = int(os.path.getmtime(apk_path)) if os.path.exists(apk_path) else 0
 
             # Đọc version trực tiếp từ manifest.json trước
-            ext_ver = "2.0.9"
+            ext_ver = "2.1.0"
             manifest_path = os.path.join(BASE_DIR, "chrome_extension", "manifest.json")
             if os.path.exists(manifest_path):
                 try:
                     with open(manifest_path, "r", encoding="utf-8") as mf:
                         mdata = json.load(mf)
-                        ext_ver = mdata.get("version", "2.0.9")
+                        ext_ver = mdata.get("version", "2.1.0")
                 except Exception:
                     pass
 
             # Tìm file zip tương ứng với version hoặc file zip mới nhất
             ext_candidates = [
                 f"autoris-extension-v{ext_ver}.zip",
+                "autoris-extension-v2.1.0.zip",
                 "autoris-extension-v2.0.9.zip",
                 "autoris-extension-v2.0.8.zip",
                 "autoris-extension-v2.0.7.zip",

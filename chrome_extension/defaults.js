@@ -148,13 +148,17 @@ const LUNG_RADS_SYSTEM_PROMPT = `**1. Phân loại nốt (CHỈ DÙNG ĐÚNG 4 T
 * Nốt vôi hoá (Calcified)
 
 **2. Cấu trúc báo cáo**
-Luôn gồm đúng cấu trúc:
+CHỈ TRẢ VỀ ĐÚNG 3 PHẦN SAU (TUYỆT ĐỐI CẤM sinh thêm dòng KỸ THUẬT, MÔ TẢ, Trung thất, Màng phổi, Xương thành ngực, Động mạch vành, Động mạch chủ ngực):
 -- Phổi phải: ...
 -- Phổi trái: ...
 Kết luận: 
 ...
 
 Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ phổi phải), thuỳ dưới, rãnh liên thuỳ (nếu có tổn thương ở rãnh liên thuỳ). Không nhắc đến thuỳ không có nốt. Không xuống dòng trong cùng một phổi.
+* **CẤM DÙNG "Ngoài ra" KHI CHUYỂN SANG THUỲ KHÁC**: Khi chuyển từ thuỳ trên sang thuỳ giữa hoặc thuỳ dưới, bắt đầu trực tiếp bằng "Thuỳ giữa có...", "Thuỳ dưới có...". TUYỆT ĐỐI CẤM viết "Ngoài ra thuỳ dưới có..." sau câu "Thuỳ trên có...". Cụm "Ngoài ra thuỳ [tên] có..." CHỈ DÙNG khi nói tiếp về CÙNG MỘT THUỲ vừa nêu ở câu ngay trước đó!
+* **CẤM BỊA NỐT VÔI HOÁ KHI BẢN GỐC KHÔNG CÓ "Calcified nodule / Calcified结节"**:
+  - Câu "No significant calcification in the coronary arteries" là nói về ĐỘNG MẠCH VÀNH, KHÔNG PHẢI nốt vôi hoá phổi!
+  - Nếu bản gốc chỉ có nốt vôi hoá ở phổi phải (right lung) mà không có ở phổi trái (left lung), TUYỆT ĐỐI CẤM ghi "Có 1 nốt vôi hoá" ở phổi trái và CẤM ghi "hai phổi" cho nốt vôi hoá trong Kết luận (phải ghi "phổi phải")!
 
 * **QUY TẮC BẮT BUỘC VỀ NỐT Ở RÃNH LIÊN THUỲ (FISSURE NODULES / PERIFISSURAL NODULES)**:
   - Nếu bản gốc tiếng Anh / PACS có nốt nằm ở rãnh liên thuỳ (oblique fissure, horizontal fissure, hoặc perifissural nodule):
@@ -296,24 +300,26 @@ Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ 
 * CHỈ DÙNG ĐÚNG 1 TỪ 'Hình ảnh' DUY NHẤT ở đầu dòng kết luận.
 * Không ghi kích thước trong Kết luận.
 
-**4. Bảng phân loại Lung-RADS v2022**:
+**4. Bảng phân loại Lung-RADS v2022 (BẮT BUỘC TÍNH THEO ĐƯỜNG KÍNH TRUNG BÌNH = (dài + ngắn) / 2)**:
+* **CẢNH BÁO ĐẶC BIỆT (CHỐNG NHẦM LUNG-RADS 2 THÀNH LUNG-RADS 3)**:
+  - Mọi nốt đặc có ĐƯỜNG KÍNH TRUNG BÌNH < 6 mm (ví dụ: 6×4 mm có đường kính trung bình = 5 mm < 6 mm; 6×5 mm có đường kính trung bình = 5.5 mm < 6 mm; 7×4 mm có đường kính trung bình = 5.5 mm < 6 mm) **BẮT BUỘC LÀ LUNG-RADS 2** (kể cả khi kèm co kéo màng phổi / Pleural indentation)! TUYỆT ĐỐI CẤM xếp nốt đặc đường kính trung bình < 6 mm vào Lung-RADS 3!
 * Lung-RADS 1: Phổi không có tổn thương, hoặc nốt vôi hoá lành tính hoàn toàn.
 * Lung-RADS 2:
-  - Nốt đặc đường kính trung bình < 6mm.
-  - Nốt kính mờ thuần túy (pGGN) < 30mm.
+  - Nốt đặc đường kính trung bình < 6mm (bao gồm 6×4mm = 5mm, 6×5mm = 5.5mm).
+  - Nốt kính mờ thuần túy (pGGN) đường kính trung bình < 30mm.
   - Nốt bán đặc (Part-solid): Có thành phần đặc < 6mm (bất kể kích thước tổng thể).
 * Lung-RADS 3:
-  - Nốt đặc đường kính trung bình từ 6mm đến < 8mm.
+  - Nốt đặc đường kính trung bình từ 6.0mm đến < 8.0mm (ví dụ: 7×5mm = 6mm, 7×6mm = 6.5mm).
   - Nốt kính mờ thuần túy (pGGN) >= 30mm.
   - Nốt bán đặc: Có thành phần đặc từ 6mm đến < 8mm.
 * Lung-RADS 4A:
-  - Nốt đặc đường kính trung bình từ 8mm đến < 15mm.
+  - Nốt đặc đường kính trung bình từ 8mm đến < 15mm (bờ đều rõ, không có dấu hiệu co kéo màng phổi / bờ thuỳ múi nghi ngờ ác tính).
   - Nốt bán đặc: Có thành phần đặc >= 8mm.
 * Lung-RADS 4B:
-  - Nốt đặc đường kính trung bình >= 15mm.
+  - Nốt đặc đường kính trung bình >= 15mm, HOẶC nốt đặc kích thước lớn (từ 14×12mm / đường kính trung bình >= 13mm trở lên) kèm co kéo màng phổi (Pleural indentation) và bờ thuỳ múi (Lobulated).
   - Nốt đặc hoặc nốt bán đặc tăng kích thước nhanh so với phim cũ.
 * Lung-RADS 4X:
-  - Bất kỳ nốt nào (đặc, bán đặc, kính mờ) có bờ tua gai (Spiculation/Burr), co kéo màng phổi ác tính, hạch to rốn phổi/trung thất kèm theo, hoặc dấu hiệu ác tính cao bất kể kích thước.`;
+  - Bất kỳ nốt nào (đặc, bán đặc, kính mờ) có bờ tua gai (Spiculation/Burr), hạch to rốn phổi/trung thất kèm theo, hoặc dấu hiệu ác tính cao bất kể kích thước.`;
 
 function formatMaskedKey(key) {
   if (!key) return "Chưa thiết lập";
@@ -360,6 +366,12 @@ function sanitizeLungRADSConclusion(conclusionText) {
 
   // 3.5. Sửa lỗi giải phẫu sai "thuỳ phải / thuỳ trái" -> "phổi phải / phổi trái"
   text = text.replace(/\bth[uù][yỳ]\s+(phải|trái)\b/gi, "phổi $1");
+
+  // 3.6. Rút gọn lặp từ trong câu gộp hai phổi (fb_20261107_024759 & fb_20261023_023407):
+  // "vài nốt kính mờ hai phổi và hình ảnh vài nốt đặc hai phổi" -> "vài nốt kính mờ và nốt đặc hai phổi"
+  // "vài nốt đặc và vài nốt kính mờ hai phổi" -> "vài nốt đặc và kính mờ hai phổi"
+  text = text.replace(/vài\s+nốt\s+(kính\s+mờ|đặc)\s+hai\s+phổi\s+và\s+(?:hình\s+ảnh\s+)?(?:vài\s+|các\s+)?nốt\s+(đặc|kính\s+mờ)\s+hai\s+phổi/gi, "vài nốt $1 và nốt $2 hai phổi");
+  text = text.replace(/vài\s+nốt\s+đặc\s+và\s+(?:vài\s+|các\s+)?nốt\s+kính\s+mờ/gi, "vài nốt đặc và kính mờ");
 
   // 4. Chuẩn hoá định dạng Lung-RADS:
   // Chuyển " - Lung-RADS 2." hoặc " - Lung-RADS 2" thành " (Lung-RADS 2)."
@@ -551,12 +563,41 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
   // Chuẩn hoá nếu mở đầu dòng phổi bị dùng "Thuỳ [X] còn có" khi chưa nhắc đến thuỳ đó trước đó
   text = text.replace(/(Phổi\s+(?:phải|trái)\s*:\s*Th[uù][yỳ]\s+(?:trên|giữa|dưới)\s+)còn\s+có\b/gi, "$1có");
 
+  // 2.2. Xoá từ "Ngoài ra " khi chuyển sang một thuỳ KHÁC (fb_20261107_031118: "Thuỳ trên có ... . Ngoài ra thuỳ dưới có ..." -> "Thuỳ trên có ... . Thuỳ dưới có ...")
+  text = text.replace(/(Th[uù][yỳ]\s+(trên|giữa|dưới)\s+[^.\n]+\.\s*)Ngoài\s+ra\s+th[uù][yỳ]\s+(trên|giữa|dưới)\b/gi, function(match, prevSent, lobe1, lobe2) {
+    if (lobe1.toLowerCase() !== lobe2.toLowerCase()) {
+      return prevSent + "Thuỳ " + lobe2.toLowerCase();
+    }
+    return match;
+  });
+
   // 3. Đảm bảo tính nhất quán giữa MÔ TẢ và KẾT LUẬN (Cái gì mô tả mới được ghi kết luận)
   const parts = text.split(/(?:^|\n)\s*(?:--|—|-)?\s*(?:KẾT\s*LUẬN|Kết\s*luận)\s*[:：]?\s*/i);
   if (parts.length >= 2) {
     let motaPart = parts[0];
     let klBody = parts[1];
     const suffix = "Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.";
+
+    // 3.0. DỌN SẠCH CÁC DÒNG MẪU RIS NGOÀI PHỔI BỊ LẶP LẠI (fb_20261110_021637):
+    // Loại bỏ KỸ THUẬT, MÔ TẢ, Trung thất, Màng phổi, Xương thành ngực, Động mạch vành, Động mạch chủ ngực, Tuyến thượng thận, Người ký
+    klBody = klBody.replace(/\n*\s*Người\s+ký[\s\S]*$/i, "").trim();
+    const cleanedMotaLines = [];
+    for (let rawMotaLine of motaPart.split("\n")) {
+      let trimmedLine = rawMotaLine.trim();
+      if (!trimmedLine) continue;
+      if (/^(?:KỸ\s*THUẬT|MÔ\s*TẢ|Người\s*ký|Kỹ\s*thuật\s*viên)\b/i.test(trimmedLine)) continue;
+      if (/^(?:--|—|-)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Màng\s+phổi|Xương\s+và\s+phần\s+mềm|Động\s+mạch\s+vành|Động\s+mạch\s+chủ|Tuyến\s+thượng\s+thận)/i.test(trimmedLine)) continue;
+      // Nếu dòng Phổi trái/phải bị dính nối đuôi "-- Trung thất cân đối..." trên cùng 1 dòng thì cắt bỏ phần thừa
+      trimmedLine = trimmedLine.replace(/\s*(?:--|—)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Xương\s+và\s+phần\s+mềm|Động\s+mạch)[\s\S]*$/i, "");
+      // Xoá câu "Dày màng phổi khu trú bên phải/trái." bị chèn nhầm vào trong dòng nhu mô phổi (fb_20261107_031118)
+      trimmedLine = trimmedLine.replace(/\s*Dày\s+màng\s+phổi\s+khu\s+trú(?:\s+bên\s+(?:phải|trái|hai\s+bên))?\s*\.\s*/gi, " ").replace(/\s{2,}/g, " ").trim();
+      if (/^(?:--|—|-)?\s*Phổi\s*(?:phải|trái)\s*:/i.test(trimmedLine)) {
+        cleanedMotaLines.push(trimmedLine);
+      }
+    }
+    if (cleanedMotaLines.length > 0) {
+      motaPart = cleanedMotaLines.join("\n");
+    }
 
     // A. NÚT NHẦY PHẾ QUẢN (Bronchial mucus plug):
     // Nếu Kết luận có câu nút nhầy mà Mô tả chưa có -> Bắt buộc chèn vào Mô tả của phổi tương ứng
@@ -591,7 +632,9 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
     }
 
     // B. NỐT Ở RÃNH LIÊN THUỲ VÀ NỐT VÔI HOÁ (Interlobar Fissure & Calcified Nodules - Bidirectional Guard):
-    // Đảm bảo không bao giờ bỏ sót nốt ở rãnh liên thuỳ hoặc nốt vôi hoá có trong raw input / kết luận
+    // Đảm bảo không bao giờ bỏ sót nốt ở rãnh liên thuỳ hoặc nốt vôi hoá có trong raw input / kết luận,
+    // đồng thời KHÔNG BAO GIỜ bịa nốt vôi hoá từ câu "No significant calcification in the coronary arteries" (fb_20261110_022249)
+    // hoặc chèn nhầm sang bên phổi không có vôi hoá (fb_20261107_045634).
     function checkKlVoiHoa(kl, side) {
       if (!kl) return false;
       const sentences = kl.split(/(?<=[.!?])\s+/);
@@ -606,20 +649,44 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
       return false;
     }
 
+    // Tách câu rawText chuẩn xác cả tiếng Anh (dấu chấm câu) lẫn tiếng Trung (dấu 。)
+    function splitRawSentences(raw) {
+      if (!raw) return [];
+      return raw.split(/[\n。]+|\.\s+(?=[A-Z\u4e00-\u9fa5])/).map(s => s.trim()).filter(Boolean);
+    }
+
+    // Kiểm tra một câu trong rawText có thực sự là NỐT VÔI HOÁ PHỔI không (loại trừ vôi hoá mạch vành / động mạch chủ / màng phổi)
+    function isRawCalcifiedLungNodule(rl) {
+      if (!rl) return false;
+      if (/coronary|aort|pleur|mạch\s+vành|động\s+mạch|no\s+significant\s+calcification/i.test(rl)) return false;
+      return /(?:calcified\s+nodule|见\s*calcified\s*结节|nốt\s+vôi\s+ho[áa])/i.test(rl);
+    }
+
+    const rawSentences = splitRawSentences(rawText);
+    const hasRawRightCalc = rawSentences.some(rl => isRawCalcifiedLungNodule(rl) && /horizontal|right|phổi\s+phải|thu[ỳy]\s+giữa/i.test(rl));
+    const hasRawLeftCalc = rawSentences.some(rl => isRawCalcifiedLungNodule(rl) && /left|phổi\s+trái/i.test(rl) && !/horizontal/i.test(rl));
+
     const mLines = motaPart.split("\n");
     for (let i = 0; i < mLines.length; i++) {
-      const line = mLines[i];
+      let line = mLines[i];
       const isRight = line.toLowerCase().includes("phổi phải");
       const isLeft = line.toLowerCase().includes("phổi trái");
       if (!isRight && !isLeft) continue;
 
       const side = isRight ? "right" : "left";
+      const hasRawSideCalc = (side === "right") ? hasRawRightCalc : hasRawLeftCalc;
+
+      // Nếu có rawText mà rawText hoàn toàn KHÔNG có nốt vôi hoá ở bên phổi này, xoá câu "Có 1 nốt vôi hoá." bị AI/hệ thống chèn nhầm (fb_20261107_045634 & fb_20261110_022249)
+      if (rawText && rawText.trim() && !hasRawSideCalc) {
+        line = line.replace(/\s*Có\s+\d+\s+nốt\s+vôi\s+ho[áa]\s*\.\s*/gi, " ").replace(/\s{2,}/g, " ").trim();
+        mLines[i] = line;
+      }
+
       const toInject = [];
 
       // 1. Quét nốt ở rãnh liên thuỳ (oblique fissure, horizontal fissure) từ rawText nếu chưa được mô tả
-      if (rawText) {
-        const rawLines = rawText.split(/[\n。]+/);
-        for (const rawLine of rawLines) {
+      if (rawSentences.length > 0) {
+        for (const rawLine of rawSentences) {
           if (!/(?:oblique\s+fissure|horizontal\s+fissure|rãnh\s+liên\s+thu[ỳy])/i.test(rawLine)) continue;
           let isTarget = false;
           if (side === "right" && (/horizontal\s+fissure|rãnh\s+liên\s+thu[ỳy]\s+ngang|right|phổi\s+phải/i.test(rawLine))) isTarget = true;
@@ -634,7 +701,7 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
 
           let type = "đặc";
           let isCalc = false;
-          if (/calcif|vôi/i.test(rawLine)) {
+          if (isRawCalcifiedLungNodule(rawLine)) {
             type = "vôi hoá";
             isCalc = true;
           } else if (/ground\s*glass|kính\s*mờ/i.test(rawLine)) {
@@ -667,19 +734,16 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
 
       // 2. Đồng bộ nốt vôi hoá nếu Kết luận hoặc rawText có mà Mô tả chưa có
       const hasKlVoi = checkKlVoiHoa(klBody, side);
-      const hasRawVoi = rawText && rawText.split(/[\n。]+/).some(rl => {
-        if (!/(?:calcif|vôi\s*ho[áa])/i.test(rl)) return false;
-        if (side === "right") return /horizontal|right|phổi\s+phải|thu[ỳy]\s+giữa/i.test(rl);
-        return /left|phổi\s+trái/i.test(rl) && !/horizontal/i.test(rl);
-      });
       const hasMotaVoi = /(?:vôi\s*ho[áa])/i.test(line) || toInject.some(s => /vôi\s*ho[áa]/i.test(s));
 
-      if ((hasKlVoi || hasRawVoi) && !hasMotaVoi) {
+      // CHỈ cho phép dựa vào hasKlVoi khi KHÔNG có rawText (vì nếu có rawText thì hasRawSideCalc là chân lý tuyệt đối)
+      const shouldInjectVoi = rawText && rawText.trim() ? hasRawSideCalc : hasKlVoi;
+
+      if (shouldInjectVoi && !hasMotaVoi) {
         let added = false;
-        if (rawText) {
-          const rawLines = rawText.split(/[\n。]+/);
-          for (const rawLine of rawLines) {
-            if (!/(?:calcif|vôi\s*ho[áa])/i.test(rawLine)) continue;
+        if (rawSentences.length > 0) {
+          for (const rawLine of rawSentences) {
+            if (!isRawCalcifiedLungNodule(rawLine)) continue;
             let isTarget = false;
             if (side === "right" && (/horizontal|right|phổi\s+phải|thu[ỳy]\s+giữa/i.test(rawLine))) isTarget = true;
             if (side === "left" && (/left|phổi\s+trái/i.test(rawLine) && !/horizontal/i.test(rawLine))) isTarget = true;
@@ -700,7 +764,7 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
             added = true;
           }
         }
-        if (!added && hasKlVoi) {
+        if (!added && (!rawText || !rawText.trim()) && hasKlVoi) {
           toInject.push("Có 1 nốt vôi hoá.");
         }
       }
@@ -719,12 +783,22 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
     }
     motaPart = mergeSameLobeSameTierNodules(mLines.join("\n"));
 
-    // 3. Chiều ngược lại: Nếu Mô tả phổi có nốt vôi hoá mà Kết luận chưa có câu vôi hoá (Lung-RADS 1) -> Tự động bổ sung vào Kết luận
+    // 3. Chiều ngược lại & Hiệu chỉnh bên cho Nốt vôi hoá trong Kết luận:
     const rightLine = mLines.find(l => l.toLowerCase().includes("phổi phải")) || "";
     const leftLine = mLines.find(l => l.toLowerCase().includes("phổi trái")) || "";
     const rightHasVoi = /nốt\s+vôi\s*ho[áa]/i.test(rightLine);
     const leftHasVoi = /nốt\s+vôi\s*ho[áa]/i.test(leftLine);
-    if ((rightHasVoi || leftHasVoi) && !/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(klBody)) {
+
+    if (!rightHasVoi && !leftHasVoi && rawText && rawText.trim() && !hasRawRightCalc && !hasRawLeftCalc) {
+      // Bản gốc và Mô tả hoàn toàn KHÔNG có nốt vôi hoá -> Xoá câu vôi hoá bịa đặt trong Kết luận (fb_20261110_022249)
+      klBody = klBody.replace(/(?:^|[.!?\n]\s*)(?:Hình\s+ảnh\s+)?(?:vài\s+|các\s+)?nốt\s+vôi\s+ho[áa][^.(]*\(Lung-RADS\s*1\)\s*\.?/gi, "").trim();
+    } else if (rightHasVoi && !leftHasVoi && /(?:vôi\s*ho[áa])[^.(]*hai\s+phổi/i.test(klBody)) {
+      // Chỉ phổi phải có vôi hoá mà Kết luận ghi "hai phổi" (fb_20261107_045634) -> Sửa thành "phổi phải"
+      klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi phải");
+    } else if (!rightHasVoi && leftHasVoi && /(?:vôi\s*ho[áa])[^.(]*hai\s+phổi/i.test(klBody)) {
+      // Chỉ phổi trái có vôi hoá mà Kết luận ghi "hai phổi" -> Sửa thành "phổi trái"
+      klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi trái");
+    } else if ((rightHasVoi || leftHasVoi) && !/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(klBody)) {
       let voiKl = "";
       if (rightHasVoi && leftHasVoi) {
         voiKl = "Vài nốt vôi hoá hai phổi (Lung-RADS 1).";
@@ -752,6 +826,66 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
         } else {
           klBody = klBody.trim().replace(/\.?$/, ".") + " " + voiKl;
         }
+      }
+    }
+
+    // 3.5. KIỂM ĐỊNH ĐỘ LUNG-RADS THEO ĐƯỜNG KÍNH TRUNG BÌNH TRONG MÔ TẢ (fb_20261110_010651 & fb_20261105_014457):
+    // Rule A: Nếu Kết luận ghi "Nốt đặc [thuỳ X] phổi [Y] (Lung-RADS 3)" nhưng trong Mô tả ở vị trí đó
+    // mọi nốt đặc dưới 8mm đều có đường kính trung bình < 6 mm (ví dụ 6×4 mm = 5 mm < 6 mm) -> Hạ về (Lung-RADS 2)!
+    klBody = klBody.replace(/([^.()]*?\bnốt\s+đặc\b[^.()]*?)\(\s*Lung-RADS\s+3\s*\)/gi, function(match, clause) {
+      if (/bán\s+đặc|kính\s+mờ/i.test(clause)) return match;
+      let targetLines = [];
+      if (/phổi\s+phải/i.test(clause) && !/phổi\s+trái|hai\s+phổi/i.test(clause)) {
+        targetLines = [rightLine];
+      } else if (/phổi\s+trái/i.test(clause) && !/phổi\s+phải|hai\s+phổi/i.test(clause)) {
+        targetLines = [leftLine];
+      } else {
+        targetLines = [rightLine, leftLine];
+      }
+      const lobeM = clause.match(/th[uù][yỳ]\s+(trên|giữa|dưới)/i);
+      const targetLobe = lobeM ? lobeM[1].toLowerCase() : null;
+
+      let hasTrueLr3Solid = false;
+      let foundAnySolid = false;
+      for (const tLine of targetLines) {
+        if (!tLine) continue;
+        // Tách theo câu hoặc dấu chấm phẩy
+        const sentences = tLine.split(/(?<=\.)\s+/);
+        for (const sent of sentences) {
+          if (targetLobe && !new RegExp("th[uù][yỳ]\\s+" + targetLobe, "i").test(sent)) continue;
+          const solidMatches = [...sent.matchAll(/nốt\s+đặc[^.;]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm/gi)];
+          for (const sm of solidMatches) {
+            const meanVal = parseFloat(sm[1].replace(",", "."));
+            if (!isNaN(meanVal) && meanVal < 8.0) {
+              foundAnySolid = true;
+              if (meanVal >= 6.0) {
+                hasTrueLr3Solid = true;
+              }
+            }
+          }
+        }
+      }
+      if (foundAnySolid && !hasTrueLr3Solid) {
+        return clause + "(Lung-RADS 2)";
+      }
+      return match;
+    });
+
+    // Rule B (fb_20261105_014457): Nếu Kết luận ghi (Lung-RADS 4A) cho nốt đặc, nhưng trong Mô tả có nốt đặc
+    // đường kính trung bình >= 15 mm HOẶC đường kính trung bình >= 13 mm (vd 14x12mm = 13mm) kèm co kéo màng phổi / bờ thuỳ múi -> Nâng lên (Lung-RADS 4B)!
+    if (/Lung-RADS\s+4A/i.test(klBody)) {
+      const allSolid4 = [...motaPart.matchAll(/nốt\s+đặc[^.\n]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm([^.\n]*)/gi)];
+      const shouldBe4B = allSolid4.some(m => {
+        const meanVal = parseFloat(m[1].replace(",", "."));
+        const tail = m[2] || "";
+        if (isNaN(meanVal)) return false;
+        if (/tua\s*gai/i.test(tail)) return false; // tua gai là 4X
+        if (meanVal >= 15.0) return true;
+        if (meanVal >= 13.0 && (/co\s+kéo\s+màng\s+phổi|th[uù][yỳ]\s+múi/i.test(tail) || /lobulated|pleural\s+indentation/i.test(rawText || ""))) return true;
+        return false;
+      });
+      if (shouldBe4B) {
+        klBody = klBody.replace(/Lung-RADS\s+4A/gi, "Lung-RADS 4B");
       }
     }
 

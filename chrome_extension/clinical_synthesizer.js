@@ -1254,6 +1254,10 @@
       // 3.5. Sửa lỗi giải phẫu sai "thuỳ phải / thuỳ trái" -> "phổi phải / phổi trái"
       text = text.replace(/\bth[uù][yỳ]\s+(phải|trái)\b/gi, "phổi $1");
 
+      // 3.6. Rút gọn lặp từ trong câu gộp hai phổi (fb_20261107_024759 & fb_20261023_023407):
+      text = text.replace(/vài\s+nốt\s+(kính\s+mờ|đặc)\s+hai\s+phổi\s+và\s+(?:hình\s+ảnh\s+)?(?:vài\s+|các\s+)?nốt\s+(đặc|kính\s+mờ)\s+hai\s+phổi/gi, "vài nốt $1 và nốt $2 hai phổi");
+      text = text.replace(/vài\s+nốt\s+đặc\s+và\s+(?:vài\s+|các\s+)?nốt\s+kính\s+mờ/gi, "vài nốt đặc và kính mờ");
+
       // 4. Chuẩn hoá định dạng Lung-RADS:
       text = text.replace(/\s*[-–—]\s*(Lung-RADS\s+[0-9][A-Za-z]?)\.?/gi, function(_, lr) {
         const stdLr = lr.replace(/lung-rads/i, "Lung-RADS");
@@ -1436,12 +1440,38 @@
       });
       text = text.replace(/(Phổi\s+(?:phải|trái)\s*:\s*Th[uù][yỳ]\s+(?:trên|giữa|dưới)\s+)còn\s+có\b/gi, "$1có");
 
+      // 2.2. Xoá từ "Ngoài ra " khi chuyển sang một thuỳ KHÁC (fb_20261107_031118)
+      text = text.replace(/(Th[uù][yỳ]\s+(trên|giữa|dưới)\s+[^.\n]+\.\s*)Ngoài\s+ra\s+th[uù][yỳ]\s+(trên|giữa|dưới)\b/gi, function(match, prevSent, lobe1, lobe2) {
+        if (lobe1.toLowerCase() !== lobe2.toLowerCase()) {
+          return prevSent + "Thuỳ " + lobe2.toLowerCase();
+        }
+        return match;
+      });
+
       // 3. Đảm bảo tính nhất quán giữa MÔ TẢ và KẾT LUẬN (Cái gì mô tả mới được ghi kết luận)
       const parts = text.split(/(?:^|\n)\s*(?:--|—|-)?\s*(?:KẾT\s*LUẬN|Kết\s*luận)\s*[:：]?\s*/i);
       if (parts.length >= 2) {
         let motaPart = parts[0];
         let klBody = parts[1];
         const suffix = "Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.";
+
+        // 3.0. DỌN SẠCH CÁC DÒNG MẪU RIS NGOÀI PHỔI BỊ LẶP LẠI (fb_20261110_021637):
+        klBody = klBody.replace(/\n*\s*Người\s+ký[\s\S]*$/i, "").trim();
+        const cleanedMotaLines = [];
+        for (let rawMotaLine of motaPart.split("\n")) {
+          let trimmedLine = rawMotaLine.trim();
+          if (!trimmedLine) continue;
+          if (/^(?:KỸ\s*THUẬT|MÔ\s*TẢ|Người\s*ký|Kỹ\s*thuật\s*viên)\b/i.test(trimmedLine)) continue;
+          if (/^(?:--|—|-)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Màng\s+phổi|Xương\s+và\s+phần\s+mềm|Động\s+mạch\s+vành|Động\s+mạch\s+chủ|Tuyến\s+thượng\s+thận)/i.test(trimmedLine)) continue;
+          trimmedLine = trimmedLine.replace(/\s*(?:--|—)\s*(?:Trung\s+thất|Không\s+thấy\s+tràn\s+khí|Xương\s+và\s+phần\s+mềm|Động\s+mạch)[\s\S]*$/i, "");
+          trimmedLine = trimmedLine.replace(/\s*Dày\s+màng\s+phổi\s+khu\s+trú(?:\s+bên\s+(?:phải|trái|hai\s+bên))?\s*\.\s*/gi, " ").replace(/\s{2,}/g, " ").trim();
+          if (/^(?:--|—|-)?\s*Phổi\s*(?:phải|trái)\s*:/i.test(trimmedLine)) {
+            cleanedMotaLines.push(trimmedLine);
+          }
+        }
+        if (cleanedMotaLines.length > 0) {
+          motaPart = cleanedMotaLines.join("\n");
+        }
 
         // A. NÚT NHẦY PHẾ QUẢN (Bronchial mucus plug):
         const mucusMatch = klBody.match(/(Nút\s+nhầy\s+phế\s+quản[^.\n]+)/i);
@@ -1489,20 +1519,41 @@
           return false;
         }
 
+        function splitRawSentences(raw) {
+          if (!raw) return [];
+          return raw.split(/[\n。]+|\.\s+(?=[A-Z\u4e00-\u9fa5])/).map(s => s.trim()).filter(Boolean);
+        }
+
+        function isRawCalcifiedLungNodule(rl) {
+          if (!rl) return false;
+          if (/coronary|aort|pleur|mạch\s+vành|động\s+mạch|no\s+significant\s+calcification/i.test(rl)) return false;
+          return /(?:calcified\s+nodule|见\s*calcified\s*结节|nốt\s+vôi\s+ho[áa])/i.test(rl);
+        }
+
+        const rawSentences = splitRawSentences(rawText);
+        const hasRawRightCalc = rawSentences.some(rl => isRawCalcifiedLungNodule(rl) && /horizontal|right|phổi\s+phải|thu[ỳy]\s+giữa/i.test(rl));
+        const hasRawLeftCalc = rawSentences.some(rl => isRawCalcifiedLungNodule(rl) && /left|phổi\s+trái/i.test(rl) && !/horizontal/i.test(rl));
+
         const mLines = motaPart.split("\n");
         for (let i = 0; i < mLines.length; i++) {
-          const line = mLines[i];
+          let line = mLines[i];
           const isRight = line.toLowerCase().includes("phổi phải");
           const isLeft = line.toLowerCase().includes("phổi trái");
           if (!isRight && !isLeft) continue;
 
           const side = isRight ? "right" : "left";
+          const hasRawSideCalc = (side === "right") ? hasRawRightCalc : hasRawLeftCalc;
+
+          if (rawText && rawText.trim() && !hasRawSideCalc) {
+            line = line.replace(/\s*Có\s+\d+\s+nốt\s+vôi\s+ho[áa]\s*\.\s*/gi, " ").replace(/\s{2,}/g, " ").trim();
+            mLines[i] = line;
+          }
+
           const toInject = [];
 
           // 1. Quét nốt ở rãnh liên thuỳ (oblique fissure, horizontal fissure) từ rawText nếu chưa được mô tả
-          if (rawText) {
-            const rawLines = rawText.split(/[\n。]+/);
-            for (const rawLine of rawLines) {
+          if (rawSentences.length > 0) {
+            for (const rawLine of rawSentences) {
               if (!/(?:oblique\s+fissure|horizontal\s+fissure|rãnh\s+liên\s+thu[ỳy])/i.test(rawLine)) continue;
               let isTarget = false;
               if (side === "right" && (/horizontal\s+fissure|rãnh\s+liên\s+thu[ỳy]\s+ngang|right|phổi\s+phải/i.test(rawLine))) isTarget = true;
@@ -1517,7 +1568,7 @@
 
               let type = "đặc";
               let isCalc = false;
-              if (/calcif|vôi/i.test(rawLine)) {
+              if (isRawCalcifiedLungNodule(rawLine)) {
                 type = "vôi hoá";
                 isCalc = true;
               } else if (/ground\s*glass|kính\s*mờ/i.test(rawLine)) {
@@ -1526,7 +1577,6 @@
                 type = "bán đặc";
               }
 
-              // Kiểm tra chính xác xem nốt rãnh liên thuỳ này đã có trong dòng mô tả chưa (tránh trùng kích thước với nốt khác loại ở thuỳ khác)
               if (isCalc) {
                 const alreadyHasCalc = new RegExp("vôi\\s*ho[áa][^.]*" + (dim ? dim.replace("×", "[×xX*]") : ""), "i").test(line);
                 if (alreadyHasCalc) continue;
@@ -1550,19 +1600,14 @@
 
           // 2. Đồng bộ nốt vôi hoá nếu Kết luận hoặc rawText có mà Mô tả chưa có
           const hasKlVoi = checkKlVoiHoa(klBody, side);
-          const hasRawVoi = rawText && rawText.split(/[\n。]+/).some(rl => {
-            if (!/(?:calcif|vôi\s*ho[áa])/i.test(rl)) return false;
-            if (side === "right") return /horizontal|right|phổi\s+phải|thu[ỳy]\s+giữa/i.test(rl);
-            return /left|phổi\s+trái/i.test(rl) && !/horizontal/i.test(rl);
-          });
           const hasMotaVoi = /(?:vôi\s*ho[áa])/i.test(line) || toInject.some(s => /vôi\s*ho[áa]/i.test(s));
+          const shouldInjectVoi = rawText && rawText.trim() ? hasRawSideCalc : hasKlVoi;
 
-          if ((hasKlVoi || hasRawVoi) && !hasMotaVoi) {
+          if (shouldInjectVoi && !hasMotaVoi) {
             let added = false;
-            if (rawText) {
-              const rawLines = rawText.split(/[\n。]+/);
-              for (const rawLine of rawLines) {
-                if (!/(?:calcif|vôi\s*ho[áa])/i.test(rawLine)) continue;
+            if (rawSentences.length > 0) {
+              for (const rawLine of rawSentences) {
+                if (!isRawCalcifiedLungNodule(rawLine)) continue;
                 let isTarget = false;
                 if (side === "right" && (/horizontal|right|phổi\s+phải|thu[ỳy]\s+giữa/i.test(rawLine))) isTarget = true;
                 if (side === "left" && (/left|phổi\s+trái/i.test(rawLine) && !/horizontal/i.test(rawLine))) isTarget = true;
@@ -1583,7 +1628,7 @@
                 added = true;
               }
             }
-            if (!added && hasKlVoi) {
+            if (!added && (!rawText || !rawText.trim()) && hasKlVoi) {
               toInject.push("Có 1 nốt vôi hoá.");
             }
           }
@@ -1601,12 +1646,19 @@
         }
         motaPart = this.mergeSameLobeSameTierNodules(mLines.join("\n"));
 
-        // 3. Chiều ngược lại: Nếu Mô tả phổi có nốt vôi hoá mà Kết luận chưa có câu vôi hoá (Lung-RADS 1) -> Tự động bổ sung vào Kết luận
+        // 3. Chiều ngược lại & Hiệu chỉnh bên cho Nốt vôi hoá trong Kết luận:
         const rightLine = mLines.find(l => l.toLowerCase().includes("phổi phải")) || "";
         const leftLine = mLines.find(l => l.toLowerCase().includes("phổi trái")) || "";
         const rightHasVoi = /nốt\s+vôi\s*ho[áa]/i.test(rightLine);
         const leftHasVoi = /nốt\s+vôi\s*ho[áa]/i.test(leftLine);
-        if ((rightHasVoi || leftHasVoi) && !/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(klBody)) {
+
+        if (!rightHasVoi && !leftHasVoi && rawText && rawText.trim() && !hasRawRightCalc && !hasRawLeftCalc) {
+          klBody = klBody.replace(/(?:^|[.!?\n]\s*)(?:Hình\s+ảnh\s+)?(?:vài\s+|các\s+)?nốt\s+vôi\s+ho[áa][^.(]*\(Lung-RADS\s*1\)\s*\.?/gi, "").trim();
+        } else if (rightHasVoi && !leftHasVoi && /(?:vôi\s*ho[áa])[^.(]*hai\s+phổi/i.test(klBody)) {
+          klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi phải");
+        } else if (!rightHasVoi && leftHasVoi && /(?:vôi\s*ho[áa])[^.(]*hai\s+phổi/i.test(klBody)) {
+          klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi trái");
+        } else if ((rightHasVoi || leftHasVoi) && !/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(klBody)) {
           let voiKl = "";
           if (rightHasVoi && leftHasVoi) {
             voiKl = "Vài nốt vôi hoá hai phổi (Lung-RADS 1).";
@@ -1634,6 +1686,61 @@
             } else {
               klBody = klBody.trim().replace(/\.?$/, ".") + " " + voiKl;
             }
+          }
+        }
+
+        // 3.5. KIỂM ĐỊNH ĐỘ LUNG-RADS THEO ĐƯỜNG KÍNH TRUNG BÌNH TRONG MÔ TẢ (fb_20261110_010651 & fb_20261105_014457):
+        klBody = klBody.replace(/([^.()]*?\bnốt\s+đặc\b[^.()]*?)\(\s*Lung-RADS\s+3\s*\)/gi, function(match, clause) {
+          if (/bán\s+đặc|kính\s+mờ/i.test(clause)) return match;
+          let targetLines = [];
+          if (/phổi\s+phải/i.test(clause) && !/phổi\s+trái|hai\s+phổi/i.test(clause)) {
+            targetLines = [rightLine];
+          } else if (/phổi\s+trái/i.test(clause) && !/phổi\s+phải|hai\s+phổi/i.test(clause)) {
+            targetLines = [leftLine];
+          } else {
+            targetLines = [rightLine, leftLine];
+          }
+          const lobeM = clause.match(/th[uù][yỳ]\s+(trên|giữa|dưới)/i);
+          const targetLobe = lobeM ? lobeM[1].toLowerCase() : null;
+
+          let hasTrueLr3Solid = false;
+          let foundAnySolid = false;
+          for (const tLine of targetLines) {
+            if (!tLine) continue;
+            const sentences = tLine.split(/(?<=\.)\s+/);
+            for (const sent of sentences) {
+              if (targetLobe && !new RegExp("th[uù][yỳ]\\s+" + targetLobe, "i").test(sent)) continue;
+              const solidMatches = [...sent.matchAll(/nốt\s+đặc[^.;]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm/gi)];
+              for (const sm of solidMatches) {
+                const meanVal = parseFloat(sm[1].replace(",", "."));
+                if (!isNaN(meanVal) && meanVal < 8.0) {
+                  foundAnySolid = true;
+                  if (meanVal >= 6.0) {
+                    hasTrueLr3Solid = true;
+                  }
+                }
+              }
+            }
+          }
+          if (foundAnySolid && !hasTrueLr3Solid) {
+            return clause + "(Lung-RADS 2)";
+          }
+          return match;
+        });
+
+        if (/Lung-RADS\s+4A/i.test(klBody)) {
+          const allSolid4 = [...motaPart.matchAll(/nốt\s+đặc[^.\n]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm([^.\n]*)/gi)];
+          const shouldBe4B = allSolid4.some(m => {
+            const meanVal = parseFloat(m[1].replace(",", "."));
+            const tail = m[2] || "";
+            if (isNaN(meanVal)) return false;
+            if (/tua\s*gai/i.test(tail)) return false;
+            if (meanVal >= 15.0) return true;
+            if (meanVal >= 13.0 && (/co\s+kéo\s+màng\s+phổi|th[uù][yỳ]\s+múi/i.test(tail) || /lobulated|pleural\s+indentation/i.test(rawText || ""))) return true;
+            return false;
+          });
+          if (shouldBe4B) {
+            klBody = klBody.replace(/Lung-RADS\s+4A/gi, "Lung-RADS 4B");
           }
         }
 
@@ -1673,7 +1780,7 @@
       return text;
     },
 
-    version: 1792840000
+    version: 1794022800
   };
 
   const ModalityDetector = {
