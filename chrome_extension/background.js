@@ -560,7 +560,7 @@ async function handleFeedbackSubmission(payload) {
 }
 
 // 5.5. Gọi Server Proxy (AutoRIS VPS Proxy - Bảo vệ API Key & Tích hợp Few-Shot)
-async function callAutorisServerProxy(serverUrl, rawText, systemPrompt, preferredModel, timeoutMs = 25000, externalSignal = null) {
+async function callAutorisServerProxy(serverUrl, rawText, systemPrompt, preferredModel, timeoutMs = TIMING.PROXY_TIMEOUT_MS, externalSignal = null) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -651,7 +651,7 @@ ${dictationText}
   // Chế độ "auto" hoặc "server": Ưu tiên 9router (qua Server VPS hoặc kết nối trực tiếp)
   // Chỉ khi không kết nối được mới fallback sang Google Direct luân phiên 3 key
   try {
-    const rawOut = await callAutorisServerProxy(serverUrl, userPrompt, RADIOLOGY_SYSTEM_PROMPT, model, 25000);
+    const rawOut = await callAutorisServerProxy(serverUrl, userPrompt, RADIOLOGY_SYSTEM_PROMPT, model, TIMING.PROXY_TIMEOUT_MS);
     return parseAIJsonResult(rawOut);
   } catch (proxyErr) {
     console.warn("[AutoRIS BG] Server proxy gặp sự cố, thử tiếp 9router trực tiếp...", proxyErr.message);
@@ -695,32 +695,32 @@ async function handlePACSSynthesizeReport(payload) {
     try {
       if (mode === "direct") {
         return await callGoogleGeminiDirect(activeGooglePool, preferredModel, activePrompt, `BÁO CÁO ĐẦU VÀO:
-${rawText}`, 15000, abortController.signal);
+${rawText}`, 10000, abortController.signal);
       }
       if (mode === "server") {
         try {
-          return await callAutorisServerProxy(targetServerUrl, rawText, activePrompt, preferredModel, 25000, abortController.signal);
+          return await callAutorisServerProxy(targetServerUrl, rawText, activePrompt, preferredModel, TIMING.PROXY_TIMEOUT_MS, abortController.signal);
         } catch (proxyErr) {
           if (abortController.signal.aborted) throw proxyErr;
           console.warn("[AutoRIS BG] Server proxy lỗi, chuyển sang 9router trực tiếp:", proxyErr.message);
           return await callOpenAICompatibleServer(serverEndpoint, serverKey, preferredModel, activePrompt, `BÁO CÁO ĐẦU VÀO:
-${rawText}`, 15000, abortController.signal);
+${rawText}`, TIMING.MODEL_TIMEOUT_MS, abortController.signal);
         }
       }
       // Chế độ "auto": Ưu tiên 9router qua Server Proxy -> nếu lỗi thử 9router trực tiếp -> nếu lỗi fallback Google Direct luân phiên 3 key
       try {
-        return await callAutorisServerProxy(targetServerUrl, rawText, activePrompt, preferredModel, 25000, abortController.signal);
+        return await callAutorisServerProxy(targetServerUrl, rawText, activePrompt, preferredModel, TIMING.PROXY_TIMEOUT_MS, abortController.signal);
       } catch (proxyErr) {
         if (abortController.signal.aborted) throw proxyErr;
         console.warn("[AutoRIS BG] Server Proxy lỗi, chuyển sang 9router trực tiếp...", proxyErr.message);
         try {
           return await callOpenAICompatibleServer(serverEndpoint, serverKey, preferredModel, activePrompt, `BÁO CÁO ĐẦU VÀO:
-${rawText}`, 15000, abortController.signal);
+${rawText}`, TIMING.MODEL_TIMEOUT_MS, abortController.signal);
         } catch (routerErr) {
           if (abortController.signal.aborted) throw routerErr;
           console.warn("[AutoRIS BG] 9router gặp lỗi, tự động chuyển sang Google Direct luân phiên 3 key...", routerErr.message);
           return await callGoogleGeminiDirect(activeGooglePool, preferredModel, activePrompt, `BÁO CÁO ĐẦU VÀO:
-${rawText}`, 15000, abortController.signal);
+${rawText}`, 10000, abortController.signal);
         }
       }
     } finally {
@@ -732,7 +732,7 @@ ${rawText}`, 15000, abortController.signal);
 }
 
 // 8. Gọi 9router (OpenAI Compatible Format)
-async function callOpenAICompatibleServer(endpoint, apiKey, preferredModel, systemPrompt, userPrompt, timeoutMs = 15000, externalSignal = null) {
+async function callOpenAICompatibleServer(endpoint, apiKey, preferredModel, systemPrompt, userPrompt, timeoutMs = TIMING.MODEL_TIMEOUT_MS, externalSignal = null) {
   const candidateModels = [
     preferredModel || DEFAULT_CONFIG.aiModel,
     "gemini-4-hydrogen",
@@ -753,8 +753,9 @@ async function callOpenAICompatibleServer(endpoint, apiKey, preferredModel, syst
       throw new Error("Tác vụ đã bị hủy");
     }
 
+    const perModelTimeout = model.includes("hydrogen") ? timeoutMs : Math.min(timeoutMs, TIMING.FALLBACK_TIMEOUT_MS);
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const timeoutId = setTimeout(() => controller.abort(), perModelTimeout);
 
     const onAbort = () => controller.abort();
     if (externalSignal) {
@@ -839,7 +840,7 @@ async function callOpenAICompatibleServer(endpoint, apiKey, preferredModel, syst
 }
 
 // 9. Gọi trực tiếp Google Gemini API khi dự phòng (Luân phiên 3 key round-robin để giảm tải)
-async function callGoogleGeminiDirect(keysPool, preferredModel, systemPrompt, userPrompt, timeoutMs = 15000, externalSignal = null) {
+async function callGoogleGeminiDirect(keysPool, preferredModel, systemPrompt, userPrompt, timeoutMs = 10000, externalSignal = null) {
   let activeKeys = (keysPool && keysPool.length > 0) ? keysPool : null;
   if (!activeKeys || activeKeys.length === 0) {
     const stored = await chrome.storage.local.get([STORAGE_KEYS.GOOGLE_KEYS_POOL, STORAGE_KEYS.AI_API_KEY]);
@@ -885,14 +886,15 @@ ${userPrompt}` }]
 
   let lastError = null;
 
-  for (const apiKey of rotatedKeys) {
-    for (const model of models) {
+  for (const model of models) {
+    const perModelTimeout = model.includes("hydrogen") ? timeoutMs : Math.min(timeoutMs, TIMING.FALLBACK_TIMEOUT_MS);
+    for (const apiKey of rotatedKeys) {
       if (externalSignal && externalSignal.aborted) {
         throw new Error("Tác vụ đã bị hủy");
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      const timeoutId = setTimeout(() => controller.abort(), perModelTimeout);
 
       const onAbort = () => controller.abort();
       if (externalSignal) {
@@ -920,9 +922,9 @@ ${userPrompt}` }]
           lastError = new Error(`Google API (${model}): ${errMsg}`);
           if (response.status === 400 || response.status === 403 || response.status === 429) {
             console.warn(`[AutoRIS BG] Google Key ...${apiKey.slice(-6)} gặp mã ${response.status}, tự động chuyển key kế tiếp...`);
-            break; // Thử key tiếp theo trong danh sách xoay vòng
+            continue; // Thử key tiếp theo cho model này
           }
-          continue; // Thử model khác với key này
+          break; // Chuyển sang model fallback
         }
 
         const data = await response.json();
@@ -938,6 +940,10 @@ ${userPrompt}` }]
         clearTimeout(timeoutId);
         if (externalSignal) externalSignal.removeEventListener("abort", onAbort);
         lastError = err;
+        if (err.name === "AbortError") {
+          console.warn(`[AutoRIS BG] Google Direct (${model}) timeout (${perModelTimeout}ms), chuyển nhanh sang model fallback...`);
+          break;
+        }
       }
     }
   }

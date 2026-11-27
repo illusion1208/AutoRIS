@@ -2022,7 +2022,8 @@
       ]);
 
       const synthesized = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Hết thời gian chờ phản hồi AI (40s)")), 40000);
+        const clientTimeout = (typeof TIMING !== "undefined" && TIMING.CLIENT_TIMEOUT_MS) ? TIMING.CLIENT_TIMEOUT_MS : 50000;
+        const timer = setTimeout(() => reject(new Error(`Hết thời gian chờ phản hồi AI (${clientTimeout / 1000}s)`)), clientTimeout);
         chrome.runtime.sendMessage({
           action: ACTIONS.SYNTHESIZE,
           payload: {

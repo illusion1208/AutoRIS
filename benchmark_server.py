@@ -18,6 +18,7 @@ import threading
 from datetime import datetime
 from urllib.parse import urlparse, parse_qs
 import urllib.request
+import urllib.error
 try:
     from http.server import ThreadingHTTPServer as BaseServer, BaseHTTPRequestHandler
 except ImportError:
@@ -734,6 +735,7 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
     ]
 
     for model_name in models:
+        router_timeout = 12 if "hydrogen" in model_name else 8
         payload = {
             "model": model_name,
             "messages": messages,
@@ -748,7 +750,7 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
         for r_url in router_urls:
             try:
                 req = urllib.request.Request(r_url, data=json.dumps(payload).encode("utf-8"), headers=headers)
-                with urllib.request.urlopen(req, timeout=25) as resp:
+                with urllib.request.urlopen(req, timeout=router_timeout) as resp:
                     raw = resp.read().decode("utf-8")
                     clean_raw = re.sub(r'data:\s*\[DONE\]\s*$', '', raw).strip()
                     try:
@@ -761,6 +763,8 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
                         return {"status": "success", "data": content.strip(), "model_used": model_name}
             except Exception as e:
                 print(f"[AutoRIS Server] Proxy model {model_name} via {r_url} failed ({e}), trying fallback...")
+                if isinstance(e, (TimeoutError, socket.timeout)) or "timed out" in str(e).lower():
+                    break
                 continue
 
     # 2. DỰ PHÒNG: Gọi trực tiếp Google Gemini API (Luân phiên 3 key round-robin để giảm tải)
@@ -779,8 +783,9 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
         g_google_key_counter += 1
     rotated_keys = [env_keys[(start_idx + i) % len(env_keys)] for i in range(len(env_keys))]
 
-    for gkey in rotated_keys:
-        for gmodel in ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]:
+    for gmodel in ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]:
+        g_timeout = 10 if "hydrogen" in gmodel else 8
+        for gkey in rotated_keys:
             try:
                 g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent?key={gkey}"
                 g_payload = {
@@ -793,16 +798,21 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
                     data=json.dumps(g_payload).encode("utf-8"),
                     headers={"Content-Type": "application/json"}
                 )
-                with urllib.request.urlopen(g_req, timeout=15) as resp:
+                with urllib.request.urlopen(g_req, timeout=g_timeout) as resp:
                     g_data = json.loads(resp.read().decode("utf-8"))
                     for cand in (g_data.get("candidates") or []):
                         for part in (cand.get("content", {}).get("parts") or []):
                             text_val = (part.get("text") or "").strip()
                             if text_val:
                                 return {"status": "success", "data": text_val, "model_used": f"google-{gmodel}-direct"}
+            except urllib.error.HTTPError as he:
+                print(f"[AutoRIS Server] Google Gemini direct API HTTP {he.code} for {gmodel} (key ...{gkey[-6:]})")
+                if he.code in (400, 403, 429):
+                    continue
+                break
             except Exception as ge:
                 print(f"[AutoRIS Server] Google Gemini direct API fallback failed for {gmodel} (key ...{gkey[-6:]}): {ge}")
-                continue
+                break
 
     return {"status": "error", "error": "Toàn bộ AI models đều bận hoặc hết hạn ngạch"}
 
@@ -1024,19 +1034,20 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             apk_mtime = int(os.path.getmtime(apk_path)) if os.path.exists(apk_path) else 0
 
             # Đọc version trực tiếp từ manifest.json trước
-            ext_ver = "2.1.1"
+            ext_ver = "2.1.2"
             manifest_path = os.path.join(BASE_DIR, "chrome_extension", "manifest.json")
             if os.path.exists(manifest_path):
                 try:
                     with open(manifest_path, "r", encoding="utf-8") as mf:
                         mdata = json.load(mf)
-                        ext_ver = mdata.get("version", "2.1.1")
+                        ext_ver = mdata.get("version", "2.1.2")
                 except Exception:
                     pass
 
             # Tìm file zip tương ứng với version hoặc file zip mới nhất
             ext_candidates = [
                 f"autoris-extension-v{ext_ver}.zip",
+                "autoris-extension-v2.1.2.zip",
                 "autoris-extension-v2.1.1.zip",
                 "autoris-extension-v2.1.0.zip",
                 "autoris-extension-v2.0.9.zip",
@@ -1103,7 +1114,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
                     "file_size": ext_size,
                     "updated_at": ext_mtime,
                     "synthesizer_version": synth_ver,
-                    "release_notes": "v2.1.1: Cập nhật model mặc định Gemini 4 Hydrogen (gemini-4-hydrogen), fallback Gemini 3.5 Flash Lite (gemini-3.5-flash-lite)",
+                    "release_notes": "v2.1.2: Tối ưu timeout & chuyển nhanh fallback gemini-3.5-flash-lite khi gemini-4-hydrogen phản hồi chậm, chống lỗi timeout 35s",
                     "force_update": False
                 }
             }
@@ -1323,6 +1334,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             # Nếu file không tồn tại, tìm các file zip dự phòng mới nhất
             if not os.path.exists(zip_path):
                 candidates = [
+                    "autoris-extension-v2.1.2.zip",
                     "autoris-extension-v2.1.1.zip",
                     "autoris-extension-v2.1.0.zip",
                     "autoris-extension-v2.0.9.zip",
