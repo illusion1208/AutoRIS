@@ -15,6 +15,19 @@ chrome.runtime.onInstalled.addListener(() => {
     if (!items[STORAGE_KEYS.SYSTEM_PROMPT] || !items[STORAGE_KEYS.SYSTEM_PROMPT].includes("QUY TẮC BẮT BUỘC VỀ NỐT Ở RÃNH LIÊN THUỲ")) {
       toSet[STORAGE_KEYS.SYSTEM_PROMPT] = LUNG_RADS_SYSTEM_PROMPT;
     }
+    const legacyDefaultModels = new Set([
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+      "gemini/gemini-3.8-flash",
+      "gemini-3.7-flash",
+      "gemini-3.5-flash",
+      "DI/google/gemini-3.5-flash",
+      "DI/google/gemini-3.7-flash",
+      "combo1"
+    ]);
+    if (!items[STORAGE_KEYS.AI_MODEL] || legacyDefaultModels.has(items[STORAGE_KEYS.AI_MODEL])) {
+      toSet[STORAGE_KEYS.AI_MODEL] = DEFAULT_CONFIG.aiModel;
+    }
     toSet[STORAGE_KEYS.INSTALLED_VERSION] = chrome.runtime.getManifest().version;
     if (Object.keys(toSet).length > 0) {
       chrome.storage.local.set(toSet);
@@ -721,9 +734,9 @@ ${rawText}`, 15000, abortController.signal);
 // 8. Gọi 9router (OpenAI Compatible Format)
 async function callOpenAICompatibleServer(endpoint, apiKey, preferredModel, systemPrompt, userPrompt, timeoutMs = 15000, externalSignal = null) {
   const candidateModels = [
-    preferredModel,
+    preferredModel || DEFAULT_CONFIG.aiModel,
+    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
     "combo1"
   ];
   const models = Array.from(new Set(candidateModels.filter(Boolean)));
@@ -856,9 +869,9 @@ async function callGoogleGeminiDirect(keysPool, preferredModel, systemPrompt, us
   }
 
   const candidateModels = [
-    GOOGLE_MODEL_MAP[preferredModel] || "gemini-3.5-flash-lite",
-    "gemini-3.5-flash-lite",
-    "gemini-3.8-flash"
+    GOOGLE_MODEL_MAP[preferredModel] || "gemini-4-hydrogen",
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite"
   ];
   const models = Array.from(new Set(candidateModels.filter(Boolean)));
   const contents = [

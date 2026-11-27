@@ -3,9 +3,9 @@
 """
 AutoRIS - Daily Automated Clinical Learning Pipeline
 ===================================================
-Hệ thống Tự Động Học Hàng Ngày ứng dụng Gemini Flash 3.8:
+Hệ thống Tự Động Học Hàng Ngày ứng dụng Gemini 4 Hydrogen:
 1. Quét danh sách ca bác sĩ gửi feedback/chỉnh sửa trong ngày (/api/feedback/list).
-2. Dùng Model AI (Gemini 3.8 Flash) phân tích sâu Diffs (Lời đọc vs AI cũ vs Bác sĩ sửa).
+2. Dùng Model AI (Gemini 4 Hydrogen) phân tích sâu Diffs (Lời đọc vs AI cũ vs Bác sĩ sửa).
 3. Rút trích từ khóa giải phẫu mới vào anatomy_lexicon.json.
 4. Tích lũy tri thức ca mẫu vàng vào Golden Few-Shot Dataset.
 5. CƠ CHẾ KIỂM TRA ĐỐI CHIẾU SAU KHI HỌC (DOUBLE-CHECK VERIFICATION):
@@ -59,11 +59,10 @@ GOOGLE_API_KEYS = [
 ]
 
 AI_MODELS = [
+    "gemini-4-hydrogen",
+    "gemini/gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
     "gemini/gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
-    "gemini/gemini-3.8-flash",
-    "DI/google/gemini-3.5-flash",
 ]
 AI_MODEL_NAME = os.environ.get("AUTORIS_LEARNER_MODEL", AI_MODELS[0])
 
@@ -78,7 +77,8 @@ def call_gemini_flash(messages, temperature=0.1, timeout=15):
         "Authorization": f"Bearer {ROUTER_API_KEY}"
     }
 
-    # 1. Thử qua 9router (Local & Cloud, timeout ngắn 8s để không treo)
+    # 1. Thử qua 9router (Local & Cloud, timeout >= 20s để đủ thời gian reasoning)
+    req_timeout = max(timeout, 20)
     for r_url in ROUTER_URLS:
         for model_name in AI_MODELS:
             payload = {
@@ -89,7 +89,7 @@ def call_gemini_flash(messages, temperature=0.1, timeout=15):
             }
             try:
                 req = urllib.request.Request(r_url, data=json.dumps(payload).encode("utf-8"), headers=headers)
-                with urllib.request.urlopen(req, timeout=8) as resp:
+                with urllib.request.urlopen(req, timeout=req_timeout) as resp:
                     raw = resp.read().decode("utf-8")
                     if raw.strip().startswith("data:"):
                         chunks = []
@@ -124,7 +124,7 @@ def call_gemini_flash(messages, temperature=0.1, timeout=15):
             user_content += m.get("content", "") + "\n"
 
     for gkey in GOOGLE_API_KEYS:
-        for gmodel in ["gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+        for gmodel in ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]:
             g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent?key={gkey}"
             g_payload = {
                 "systemInstruction": {"parts": [{"text": sys_instruction.strip() or "Bạn là Chuyên gia AutoRIS."}]},
@@ -137,7 +137,7 @@ def call_gemini_flash(messages, temperature=0.1, timeout=15):
                     data=json.dumps(g_payload).encode("utf-8"),
                     headers={"Content-Type": "application/json", "User-Agent": "AutoRIS-DailyLearner/2.0"}
                 )
-                with urllib.request.urlopen(g_req, timeout=12) as g_resp:
+                with urllib.request.urlopen(g_req, timeout=req_timeout) as g_resp:
                     g_data = json.loads(g_resp.read().decode("utf-8"))
                     text = g_data["candidates"][0]["content"]["parts"][0]["text"].strip()
                     if text:
@@ -179,7 +179,7 @@ def fetch_pending_feedback():
 
 def analyze_feedback_with_gemini(case):
     """
-    Sử dụng Gemini 3.8 Flash để phân tích ngữ nghĩa y khoa:
+    Sử dụng Gemini 4 Hydrogen để phân tích ngữ nghĩa y khoa:
     - Bác sĩ đã sửa gì và tại sao?
     - Trích xuất từ khóa giải phẫu mới, viết tắt mới, cấu trúc câu.
     """
@@ -254,7 +254,7 @@ Hãy trả về DUY NHẤT một chuỗi JSON hợp lệ (không kèm markdown `
 def double_check_verification(learned_case):
     """
     CƠ CHẾ CHECK LẠI SAU KHI HỌC (DOUBLE-CHECK VERIFICATION):
-    Tái tạo lời đọc gốc (raw_input) qua Gemini 3.8 Flash với ngữ cảnh đã học,
+    Tái tạo lời đọc gốc (raw_input) qua Gemini 4 Hydrogen với ngữ cảnh đã học,
     sau đó đối chiếu kết quả sinh ra mới (ai_after) với doctor_final.
     """
     raw_input = learned_case["raw_input"]
@@ -361,7 +361,7 @@ def resolve_cases_on_server(case_ids, summary_note=""):
     url = f"{API_BASE_URL}/api/feedback/resolve"
     payload = {
         "ids": case_ids,
-        "resolution_note": summary_note or f"Gemini 3.8 Flash đã học & kiểm tra đạt chuẩn ngày {datetime.now().strftime('%Y-%m-%d')}"
+        "resolution_note": summary_note or f"Gemini 4 Hydrogen đã học & kiểm tra đạt chuẩn ngày {datetime.now().strftime('%Y-%m-%d')}"
     }
     try:
         data = json.dumps(payload).encode("utf-8")
@@ -397,7 +397,7 @@ def generate_daily_audit_report(learning_cases, regression_passed):
 
     lines = [
         f"# 🏥 AutoRIS - Báo Cáo Kiểm Tra Đối Chiếu Tự Động Học ({today_str})",
-        f"- **Model đảm nhiệm**: `{AI_MODEL_NAME}` (Gemini 3.8 Flash)",
+        f"- **Model đảm nhiệm**: `{AI_MODEL_NAME}` (Gemini 4 Hydrogen)",
         f"- **Thời gian chạy**: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- **Số ca bác sĩ gửi feedback**: {len(learning_cases)}",
         f"- **Kiểm thử hồi quy (Regression Test)**: {'✅ PASS 100% (Toàn bộ 82/82 tests)' if regression_passed else '⚠️ CẢNH BÁO: CÓ TEST THẤT BẠI'}",
@@ -452,11 +452,11 @@ def run_daily_pipeline():
         generate_daily_audit_report([], True)
         return
 
-    # 2. Phân tích với Gemini 3.8 Flash
+    # 2. Phân tích với Gemini 4 Hydrogen
     learning_cases = []
     case_ids = []
     for c in pending_cases:
-        print(f"[*] Đang dùng Gemini 3.8 Flash phân tích ca: {c.get('id')}...")
+        print(f"[*] Đang dùng Gemini 4 Hydrogen phân tích ca: {c.get('id')}...")
         analyzed = analyze_feedback_with_gemini(c)
         if analyzed:
             # 3. Chạy cơ chế Double-Check đối chiếu
@@ -495,7 +495,7 @@ def run_daily_pipeline():
     # 6. Đánh dấu ca hoàn thành trên server CHỈ cho ca đạt chuẩn
     valid_ids = [lc["case_id"] for lc in valid_cases]
     if valid_ids:
-        resolve_cases_on_server(valid_ids, summary_note=f"Gemini 3.8 Flash đã học và đối chiếu đạt chuẩn ngày {datetime.now().strftime('%Y-%m-%d')}")
+        resolve_cases_on_server(valid_ids, summary_note=f"Gemini 4 Hydrogen đã học và đối chiếu đạt chuẩn ngày {datetime.now().strftime('%Y-%m-%d')}")
         print(f"[+] Đã đánh dấu {len(valid_ids)} ca chuyển sang trạng thái RESOLVED.")
 
     # 7. Xuất báo cáo đối chiếu

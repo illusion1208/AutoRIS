@@ -57,7 +57,7 @@ LỜI BÁC SĨ ĐỌC:
 {dictation}
 """
     data = {
-        "model": "gemini-3.5-flash-lite",
+        "model": "gemini-4-hydrogen",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt}

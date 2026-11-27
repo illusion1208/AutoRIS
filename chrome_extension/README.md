@@ -28,7 +28,7 @@ Hỗ trợ đồng thời cả 2 hệ thống RIS:
      - Tự động sinh KẾT LUẬN: `Hình ảnh dày thành không đều hang - môn vị dạ dày gây hẹp lòng môn vị, kèm hạch lân cận.`
 
 3. **Cơ Chế Kép (AI Synthesizer + Local Deterministic Fallback)**:
-   - Tích hợp 9router (`https://9router.hoang.qzz.io/v1`) với các model `gemini-3.5-flash-lite`, `gemini-3.7-flash` và dự phòng trực tiếp Google Gemini API.
+   - Tích hợp 9router (`https://9router.hoang.qzz.io/v1`) với model mặc định `gemini-4-hydrogen`, fallback `gemini-3.5-flash-lite` và dự phòng trực tiếp Google Gemini API.
    - Khi mất mạng hoặc không dùng AI: Tự động kích hoạt bộ quy tắc phân bổ cục bộ (Local Fallback) dựa trên từ khóa giải phẫu (Gan, Mật, Tụy, Lách, Thận, Dạ dày, Ruột thừa, Hạch, Dịch...).
 
 4. **Nút Hoàn Tác 1 Chạm (Undo System)**:

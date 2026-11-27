@@ -618,7 +618,7 @@ def call_qwen_secretary(current_mota: str, current_ketluan: str, command: str) -
         fallback_res = call_ai_synthesize_proxy(
             raw_text=prompt,
             system_prompt=system_instruction,
-            preferred_model="gemini-3.5-flash-lite",
+            preferred_model="gemini-4-hydrogen",
             temperature=0.1
         )
         if fallback_res.get("status") == "success" and fallback_res.get("data"):
@@ -696,7 +696,7 @@ def get_golden_few_shots(limit=3):
 g_google_key_lock = threading.Lock()
 g_google_key_counter = 0
 
-def call_ai_synthesize_proxy(raw_text, system_prompt, preferred_model="gemini-3.5-flash-lite", temperature=0.1):
+def call_ai_synthesize_proxy(raw_text, system_prompt, preferred_model="gemini-4-hydrogen", temperature=0.1):
     few_shots = get_golden_few_shots(limit=2)
     prompt_with_shots = (system_prompt or "").strip()
     if few_shots and "VÍ DỤ THỰC TẾ ĐÃ ĐƯỢC BÁC SĨ BỆNH VIỆN DUYỆT" not in prompt_with_shots:
@@ -716,7 +716,7 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
         prompt_with_shots += shots_text
 
     # 1. ƯU TIÊN HÀNG ĐẦU: 9router (Local & Cloud endpoint với model Direct Inference)
-    candidate_models = [preferred_model, "gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    candidate_models = [preferred_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"]
     models = []
     for m in candidate_models:
         if m and m not in models:
@@ -780,7 +780,7 @@ KẾT QUẢ ĐÃ ĐƯỢC BÁC SĨ CHUẨN HÓA:
     rotated_keys = [env_keys[(start_idx + i) % len(env_keys)] for i in range(len(env_keys))]
 
     for gkey in rotated_keys:
-        for gmodel in ["gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+        for gmodel in ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]:
             try:
                 g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent?key={gkey}"
                 g_payload = {
@@ -1024,19 +1024,20 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             apk_mtime = int(os.path.getmtime(apk_path)) if os.path.exists(apk_path) else 0
 
             # Đọc version trực tiếp từ manifest.json trước
-            ext_ver = "2.1.0"
+            ext_ver = "2.1.1"
             manifest_path = os.path.join(BASE_DIR, "chrome_extension", "manifest.json")
             if os.path.exists(manifest_path):
                 try:
                     with open(manifest_path, "r", encoding="utf-8") as mf:
                         mdata = json.load(mf)
-                        ext_ver = mdata.get("version", "2.1.0")
+                        ext_ver = mdata.get("version", "2.1.1")
                 except Exception:
                     pass
 
             # Tìm file zip tương ứng với version hoặc file zip mới nhất
             ext_candidates = [
                 f"autoris-extension-v{ext_ver}.zip",
+                "autoris-extension-v2.1.1.zip",
                 "autoris-extension-v2.1.0.zip",
                 "autoris-extension-v2.0.9.zip",
                 "autoris-extension-v2.0.8.zip",
@@ -1092,7 +1093,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
                     "apk_url": "/ViASRBenchmark_S24Ultra.apk",
                     "file_size": apk_size,
                     "updated_at": apk_mtime,
-                    "release_notes": "Tự động học lâm sàng qua Gemini 3.8 Flash, tối ưu Lung-RADS v2022",
+                    "release_notes": "Tự động học lâm sàng qua Gemini 4 Hydrogen (fallback Gemini 3.5 Flash Lite), tối ưu Lung-RADS v2022",
                     "force_update": False
                 },
                 "extension": {
@@ -1102,7 +1103,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
                     "file_size": ext_size,
                     "updated_at": ext_mtime,
                     "synthesizer_version": synth_ver,
-                    "release_notes": "v2.0.0: Nâng cấp Đa Phương tiện Toàn diện (Siêu âm, CT, MRI, X-quang), Tri-Source Modality Detector & Bộ Gác cổng An toàn Lâm sàng 2.0 (Cross-Modality Confusion & Red-Flags)",
+                    "release_notes": "v2.1.1: Cập nhật model mặc định Gemini 4 Hydrogen (gemini-4-hydrogen), fallback Gemini 3.5 Flash Lite (gemini-3.5-flash-lite)",
                     "force_update": False
                 }
             }
@@ -1322,6 +1323,10 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             # Nếu file không tồn tại, tìm các file zip dự phòng mới nhất
             if not os.path.exists(zip_path):
                 candidates = [
+                    "autoris-extension-v2.1.1.zip",
+                    "autoris-extension-v2.1.0.zip",
+                    "autoris-extension-v2.0.9.zip",
+                    "autoris-extension-v2.0.8.zip",
                     "autoris-extension-v2.0.7.zip",
                     "autoris-extension-v2.0.6.zip",
                     "autoris-extension-v2.0.5.zip",
@@ -1591,7 +1596,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
 
             raw_text = data.get("rawText", "")
             system_prompt = data.get("systemPrompt", "")
-            preferred_model = data.get("preferredModel", "gemini/gemini-3.8-flash")
+            preferred_model = data.get("preferredModel") or "gemini-4-hydrogen"
             try:
                 temperature = float(data.get("temperature", 0.1))
             except Exception:
