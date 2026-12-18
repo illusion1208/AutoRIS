@@ -1034,19 +1034,20 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             apk_mtime = int(os.path.getmtime(apk_path)) if os.path.exists(apk_path) else 0
 
             # Đọc version trực tiếp từ manifest.json trước
-            ext_ver = "2.1.2"
+            ext_ver = "2.2.0"
             manifest_path = os.path.join(BASE_DIR, "chrome_extension", "manifest.json")
             if os.path.exists(manifest_path):
                 try:
                     with open(manifest_path, "r", encoding="utf-8") as mf:
                         mdata = json.load(mf)
-                        ext_ver = mdata.get("version", "2.1.2")
+                        ext_ver = mdata.get("version", "2.2.0")
                 except Exception:
                     pass
 
             # Tìm file zip tương ứng với version hoặc file zip mới nhất
             ext_candidates = [
                 f"autoris-extension-v{ext_ver}.zip",
+                "autoris-extension-v2.2.0.zip",
                 "autoris-extension-v2.1.2.zip",
                 "autoris-extension-v2.1.1.zip",
                 "autoris-extension-v2.1.0.zip",
@@ -1104,7 +1105,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
                     "apk_url": "/ViASRBenchmark_S24Ultra.apk",
                     "file_size": apk_size,
                     "updated_at": apk_mtime,
-                    "release_notes": "Tự động học lâm sàng qua Gemini 4 Hydrogen (fallback Gemini 3.5 Flash Lite), tối ưu Lung-RADS v2022",
+                    "release_notes": "Tự động học lâm sàng qua Gemini 4 Hydrogen (fallback Gemini 3.5 Flash Lite), tối ưu Lung-RADS v2026",
                     "force_update": False
                 },
                 "extension": {
@@ -1114,7 +1115,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
                     "file_size": ext_size,
                     "updated_at": ext_mtime,
                     "synthesizer_version": synth_ver,
-                    "release_notes": "v2.1.2: Tối ưu timeout & chuyển nhanh fallback gemini-3.5-flash-lite khi gemini-4-hydrogen phản hồi chậm, chống lỗi timeout 35s",
+                    "release_notes": "v2.2.0: Nâng cấp toàn diện chuẩn ACR Lung-RADS v2026 (làm tròn đường kính trung bình số nguyên mm, GGN < 6mm & nốt tiếp giáp màng phổi < 10mm xếp Lung-RADS 1, ngưỡng tăng trưởng >= 2mm/12 tháng, cập nhật nang phổi không điển hình & nốt đường thở)",
                     "force_update": False
                 }
             }
@@ -1334,6 +1335,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             # Nếu file không tồn tại, tìm các file zip dự phòng mới nhất
             if not os.path.exists(zip_path):
                 candidates = [
+                    "autoris-extension-v2.2.0.zip",
                     "autoris-extension-v2.1.2.zip",
                     "autoris-extension-v2.1.1.zip",
                     "autoris-extension-v2.1.0.zip",

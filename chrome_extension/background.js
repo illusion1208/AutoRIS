@@ -12,7 +12,7 @@ chrome.runtime.onInstalled.addListener(() => {
     for (const [k, v] of Object.entries(DEFAULT_CONFIG)) {
       if (items[k] === undefined) toSet[k] = v;
     }
-    if (!items[STORAGE_KEYS.SYSTEM_PROMPT] || !items[STORAGE_KEYS.SYSTEM_PROMPT].includes("QUY TẮC BẮT BUỘC VỀ NỐT Ở RÃNH LIÊN THUỲ")) {
+    if (!items[STORAGE_KEYS.SYSTEM_PROMPT] || !items[STORAGE_KEYS.SYSTEM_PROMPT].includes("Lung-RADS v2026")) {
       toSet[STORAGE_KEYS.SYSTEM_PROMPT] = LUNG_RADS_SYSTEM_PROMPT;
     }
     const legacyDefaultModels = new Set([

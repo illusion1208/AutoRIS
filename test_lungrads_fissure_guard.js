@@ -38,15 +38,15 @@ Solid nodule measuring 3×2mm, left upper lobe/inferior lingular segment  (SE304
 Calcified nodule measuring 4×4mm, oblique fissure of right lung  (SE304, IM269). 
 Pure ground glass nodule measuring 16×8mm, right lower lobe/anterior basal segment  (SE304, IM334), demonstrating sign(s) of Pleural indentation.`;
 
-  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 3×2 mm (đường kính trung bình 2.5 mm). Thuỳ dưới có 1 nốt kính mờ kích thước 16×8 mm (đường kính trung bình 12 mm), co kéo màng phổi. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
--- Phổi trái: Thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 2.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 3×2 mm (đường kính trung bình 3 mm). Thuỳ dưới có 1 nốt kính mờ kích thước 16×8 mm (đường kính trung bình 12 mm), co kéo màng phổi. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 3 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 Kết luận:
 Hình ảnh nốt kính mờ thuỳ dưới phổi phải (Lung-RADS 3). Vài nốt đặc hai phổi (Lung-RADS 2). Nốt vôi hoá phổi phải (Lung-RADS 1).`;
 
   const fixed = sanitizeLungRADSReport(aiReport, rawInput);
   assert(fixed.includes("Rãnh liên thuỳ chếch có 1 nốt vôi hoá kích thước 4×4 mm."), "Phải có mô tả nốt vôi hoá ở rãnh liên thuỳ chếch");
   assert(fixed.includes("-- Phổi phải: Thuỳ trên có 1 nốt đặc"), "Giữ nguyên mô tả thuỳ trên phổi phải");
-  assert(!fixed.includes("-- Phổi trái: Thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 2.5 mm). Có 1 nốt vôi hoá."), "Không được nhầm sang phổi trái");
+  assert(!fixed.includes("-- Phổi trái: Thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 3 mm). Có 1 nốt vôi hoá."), "Không được nhầm sang phổi trái");
   assert(fixed.includes("Nốt vôi hoá phổi phải (Lung-RADS 1)."), "Giữ nguyên kết luận nốt vôi hoá phổi phải");
 });
 
@@ -59,7 +59,7 @@ Kết luận:
 Hình ảnh nốt đặc hai phổi (Lung-RADS 2).`;
 
   const fixed = sanitizeLungRADSReport(aiReport, rawInput);
-  assert(fixed.includes("Rãnh liên thuỳ chếch có 1 nốt đặc kích thước 4×3 mm (đường kính trung bình 3.5 mm)."), "Phải bổ sung nốt rãnh liên thuỳ chếch phổi trái");
+  assert(fixed.includes("Rãnh liên thuỳ chếch có 1 nốt đặc kích thước 4×3 mm (đường kính trung bình 4 mm)."), "Phải bổ sung nốt rãnh liên thuỳ chếch phổi trái");
   assert(!fixed.split("\n")[0].includes("Rãnh liên thuỳ chếch"), "Phổi phải không được bị thêm");
 });
 
@@ -175,13 +175,13 @@ Hình ảnh nốt đặc thuỳ trên phổi phải (Lung-RADS 2). Nốt vôi ho
 
 // Case 12: Audit #2 - Same-Fissure Nodule Merging
 runTest("Audit #2: Gộp nhiều nốt cùng loại cùng độ Lung-RADS trong cùng rãnh liên thuỳ chếch thành 1 câu", () => {
-  const aiReport = `-- Phổi phải: Rãnh liên thuỳ chếch có 1 nốt đặc kích thước 3×2 mm (đường kính trung bình 2.5 mm). Rãnh liên thuỳ chếch có 1 nốt đặc kích thước 4×3 mm (đường kính trung bình 3.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+  const aiReport = `-- Phổi phải: Rãnh liên thuỳ chếch có 1 nốt đặc kích thước 3×2 mm (đường kính trung bình 3 mm). Rãnh liên thuỳ chếch có 1 nốt đặc kích thước 4×3 mm (đường kính trung bình 4 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 -- Phổi trái: trường phổi sáng đều. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 Kết luận:
 Hình ảnh vài nốt đặc phổi phải (Lung-RADS 2).`;
 
   const fixed = sanitizeLungRADSReport(aiReport, "");
-  assert(fixed.includes("Rãnh liên thuỳ chếch có 2 nốt đặc, nốt lớn kích thước 4×3 mm (đường kính trung bình 3.5 mm)."), "Phải gộp 2 nốt đặc ở rãnh liên thuỳ chếch thành 1 câu");
+  assert(fixed.includes("Rãnh liên thuỳ chếch có 2 nốt đặc, nốt lớn kích thước 4×3 mm (đường kính trung bình 4 mm)."), "Phải gộp 2 nốt đặc ở rãnh liên thuỳ chếch thành 1 câu");
 });
 
 // Case 13: Audit #3 - Contradictory Normal Text Cleanup
@@ -236,7 +236,7 @@ Hình ảnh vài nốt đặc và kính mờ hai phổi (Lung-RADS 2).`;
 // Case 17: Audit #5b - Wording Guard (fb_20261105_040355_435995 & fb_20261026_072537_537189)
 runTest("Audit #5b (fb_20261105_040355 & fb_20261026_072537): Chuẩn hoá 'vài nốt đặc và kính mờ' & sửa 'thuỳ trái/phải'", () => {
   const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 4×2 mm (đường kính trung bình 3 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
--- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 6×5 mm (đường kính trung bình 5.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 7×6 mm (đường kính trung bình 7 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 Kết luận:
 Hình ảnh nốt đặc và kính mờ hai phổi (Lung-RADS 2). Nốt vôi hoá thuỳ trái (Lung-RADS 1).`;
 
@@ -299,7 +299,7 @@ Hình ảnh nốt đặc thuỳ trên phổi trái (Lung-RADS 2). Vài nốt vô
 // Case 21: Ca fb_20261110_010651 - "đường kính trung bình dưới 6mm là Lungrads 2 chứ"
 runTest("Ca fb_20261110_010651: Nốt đặc 6x4mm (đường kính trung bình 5mm < 6mm) tự động hạ từ Lung-RADS 3 về Lung-RADS 2 và gộp câu", () => {
   const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 6×4 mm (đường kính trung bình 5 mm), co kéo màng phổi; 2 nốt đặc, nốt lớn kích thước 3×3 mm (đường kính trung bình 3 mm); 1 nốt vôi hoá kích thước 3×2 mm. Thuỳ dưới có 1 nốt đặc kích thước 27×19 mm (đường kính trung bình 23 mm), bờ tua gai, thùy múi, co kéo màng phổi, giãn phế quản trong nốt. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
--- Phổi trái: Thuỳ trên có 1 nốt vôi hoá kích thước 3×3 mm. Thuỳ dưới có 1 nốt kính mờ kích thước 6×4 mm (đường kính trung bình 5 mm); 1 nốt vôi hoá kích thước 3×3 mm. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 1 nốt vôi hoá kích thước 3×3 mm. Thuỳ dưới có 1 nốt kính mờ kích thước 7×6 mm (đường kính trung bình 7 mm); 1 nốt vôi hoá kích thước 3×3 mm. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 Kết luận:
 Hình ảnh nốt đặc thuỳ dưới phổi phải (Lung-RADS 4X). Nốt đặc thuỳ trên phổi phải (Lung-RADS 3). Nốt kính mờ thuỳ dưới phổi trái (Lung-RADS 2). Vài nốt vôi hoá hai phổi (Lung-RADS 1).`;
 
@@ -310,7 +310,7 @@ Hình ảnh nốt đặc thuỳ dưới phổi phải (Lung-RADS 4X). Nốt đ�
 
 // Case 22: Ca fb_20261105_014457 - "kích thước này là Lungrads 4B chứ" (14x12mm = 13mm kèm co kéo màng phổi)
 runTest("Ca fb_20261105_014457: Nốt đặc 14x12mm (đường kính trung bình 13mm) kèm co kéo màng phổi tự động nâng từ 4A lên 4B", () => {
-  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 6×4 mm (đường kính trung bình 5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 7×6 mm (đường kính trung bình 7 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 -- Phổi trái: Thuỳ trên có 1 nốt đặc kích thước 14×12 mm (đường kính trung bình 13 mm), co kéo màng phổi. Ngoài ra thuỳ trên có 3 nốt đặc, nốt lớn kích thước 4×4 mm (đường kính trung bình 4 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
 Kết luận:
 Hình ảnh nốt đặc thuỳ trên phổi trái (Lung-RADS 4A). Vài nốt đặc và kính mờ hai phổi (Lung-RADS 2).`;
@@ -331,6 +331,95 @@ Hình ảnh vài nốt kính mờ hai phổi và hình ảnh vài nốt đặc h
   assert(fixed.includes("Thuỳ dưới có 3 nốt đặc"), "Phải bắt đầu câu thuỳ dưới bằng 'Thuỳ dưới có'");
   assert(!fixed.includes("Dày màng phổi khu trú"), "Phải xoá câu dày màng phổi khu trú khỏi dòng nhu mô phổi");
   assert(fixed.includes("Hình ảnh vài nốt kính mờ và nốt đặc hai phổi (Lung-RADS 2)."), "Phải rút gọn câu kết luận");
+});
+
+// Case 24: Lung-RADS v2026 - Whole-mm rounding (half-up)
+runTest("Lung-RADS v2026 #24: Làm tròn trục & đường kính trung bình đến số nguyên mm gần nhất (half-up)", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 3×2 mm (đường kính trung bình 2.5 mm). Thuỳ giữa có 1 nốt đặc kích thước 4.4×3.2 mm (đường kính trung bình 3.8 mm). Thuỳ dưới có 1 nốt đặc kích thước 6×5 mm (đường kính trung bình 5.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ trên có 1 nốt đặc kích thước 8×7 mm (đường kính trung bình 7.5 mm). Thuỳ dưới có 1 nốt đặc kích thước 15×14 mm (đường kính trung bình 14.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi trái (Lung-RADS 4B).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("3×2 mm (đường kính trung bình 3 mm)"), "3×2 mm -> 3 mm");
+  assert(fixed.includes("4×3 mm (đường kính trung bình 4 mm)"), "4.4×3.2 mm -> 4×3 mm (4 mm)");
+  assert(fixed.includes("6×5 mm (đường kính trung bình 6 mm)"), "6×5 mm -> 6 mm");
+  assert(fixed.includes("8×7 mm (đường kính trung bình 8 mm)"), "8×7 mm -> 8 mm");
+  assert(fixed.includes("15×14 mm (đường kính trung bình 15 mm)"), "15×14 mm -> 15 mm");
+  assert(!/\.\d+\s*mm/.test(fixed), "Không được còn số thập phân ở kích thước hoặc đường kính trung bình");
+});
+
+// Case 25: Lung-RADS v2026 - Solid 6x5 mm rounds to 6 mm -> stays Lung-RADS 3
+runTest("Lung-RADS v2026 #25: Nốt đặc 6×5 mm làm tròn thành 6 mm (>= 6 mm) giữ nguyên Lung-RADS 3", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 6×5 mm (đường kính trung bình 6 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: trường phổi sáng đều, không thấy tổn thương dạng nốt hoặc dạng khối. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ trên phổi phải (Lung-RADS 3).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("Hình ảnh nốt đặc thuỳ trên phổi phải (Lung-RADS 3)."), "Nốt đặc 6×5 mm = 6 mm phải giữ nguyên Lung-RADS 3");
+});
+
+// Case 26: Lung-RADS v2026 - Pure GGN < 6 mm downgrades from Lung-RADS 2 to Lung-RADS 1 without fake calcified nodule
+runTest("Lung-RADS v2026 #26: Nốt kính mờ thuần tuý < 6 mm (4×3 mm = 4 mm, 6×4 mm = 5 mm) tự động hạ về Lung-RADS 1 và không bịa nốt vôi hoá", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 3.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ dưới có 1 nốt kính mờ kích thước 6×4 mm (đường kính trung bình 5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh vài nốt kính mờ hai phổi (Lung-RADS 2).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("Hình ảnh vài nốt kính mờ hai phổi (Lung-RADS 1)."), "Nốt kính mờ < 6 mm phải tự động hạ từ Lung-RADS 2 về Lung-RADS 1");
+  assert(!fixed.includes("Lung-RADS 2"), "Không được còn Lung-RADS 2");
+  assert(!fixed.includes("vôi hoá"), "Không được tự chèn nốt vôi hoá giả khi Lung-RADS 1 là do nốt kính mờ < 6 mm");
+});
+
+// Case 27: Lung-RADS v2026 - Pure GGN 6x5 mm (6 mm, Lung-RADS 2) stays Lung-RADS 2 and is NOT merged with GGN 4x3 mm (4 mm, Lung-RADS 1)
+runTest("Lung-RADS v2026 #27: Nốt kính mờ 6×5 mm (6 mm, Lung-RADS 2) không bị gộp với nốt kính mờ 4×3 mm (4 mm, Lung-RADS 1) trong cùng thuỳ", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 6×5 mm (đường kính trung bình 6 mm). Ngoài ra thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 4 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: trường phổi sáng đều. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt kính mờ thuỳ trên phổi phải (Lung-RADS 2).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("Thuỳ trên có 1 nốt kính mờ kích thước 6×5 mm (đường kính trung bình 6 mm)."), "Giữ riêng câu nốt kính mờ 6 mm");
+  assert(fixed.includes("Ngoài ra thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 4 mm)."), "Không được gộp nốt kính mờ Lung-RADS 1 với Lung-RADS 2");
+  assert(fixed.includes("(Lung-RADS 2)."), "Vẫn giữ Lung-RADS 2 vì có nốt kính mờ 6 mm");
+});
+
+// Case 28: Lung-RADS v2026 - Mixed Lung-RADS 1 (GGN < 6 mm + calcified nodule)
+runTest("Lung-RADS v2026 #28: Kết hợp nốt kính mờ < 6 mm (Lung-RADS 1) và nốt vôi hoá ở phổi còn lại vẫn đồng bộ & gộp đúng 1 câu Lung-RADS 1", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 4 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ dưới có 1 nốt vôi hoá kích thước 4×4 mm. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt kính mờ thuỳ trên phổi phải (Lung-RADS 2).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("Hình ảnh nốt kính mờ thuỳ trên phổi phải và nốt vôi hoá thuỳ dưới phổi trái (Lung-RADS 1)."), "Phải hạ kính mờ < 6 mm về Lung-RADS 1, tự bổ sung nốt vôi hoá thuỳ dưới phổi trái và gộp chung 1 câu (Lung-RADS 1)");
+});
+
+// Case 29: Lung-RADS v2026 - Solid 15x14 mm (rounds to 15 mm) upgrades from 4A to 4B
+runTest("Lung-RADS v2026 #29: Nốt đặc 15×14 mm làm tròn thành 15 mm tự động nâng từ Lung-RADS 4A lên 4B", () => {
+  const aiReport = `-- Phổi phải: Thuỳ dưới có 1 nốt đặc kích thước 15×14 mm (đường kính trung bình 14.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: trường phổi sáng đều. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi phải (Lung-RADS 4A).`;
+
+  const fixed = sanitizeLungRADSReport(aiReport, "");
+  assert(fixed.includes("Hình ảnh nốt đặc thuỳ dưới phổi phải (Lung-RADS 4B)."), "15×14 mm = 15 mm phải tự động nâng lên Lung-RADS 4B");
+});
+
+// Case 30: Lung-RADS v2026 prompt & ClinicalSynthesizer parity check
+runTest("Lung-RADS v2026 #30: Prompt chứa đầy đủ quy tắc ACR Lung-RADS v2026 và ClinicalSynthesizer đồng bộ với defaults.js", () => {
+  assert(defaultsCode.includes("Lung-RADS v2026"), "Phải có nhãn Lung-RADS v2026");
+  assert(defaultsCode.includes(">= 2 mm"), "Phải có ngưỡng tăng trưởng >= 2 mm");
+  assert(/juxtapleural/i.test(defaultsCode) && defaultsCode.includes("< 10 mm"), "Phải có quy tắc nốt tiếp giáp màng phổi < 10 mm");
+  assert(/nang phổi/i.test(defaultsCode) && /nốt đường thở/i.test(defaultsCode), "Phải có quy tắc nang phổi và nốt đường thở");
+
+  const sample = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 3.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ dưới có 1 nốt đặc kích thước 6×5 mm (đường kính trung bình 5.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi trái (Lung-RADS 3). Nốt kính mờ thuỳ trên phổi phải (Lung-RADS 2).`;
+  assert.strictEqual(sanitizeLungRADSReport(sample, ""), ClinicalSynthesizer.sanitizeLungRADSReport(sample, ""), "defaults.js và ClinicalSynthesizer phải khớp nhau 100%");
 });
 
 console.log("======================================================");

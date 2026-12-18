@@ -620,7 +620,7 @@
   }
 
   /**
-   * Thay thế phẫu thuật cho ca ngực CT Lung-RADS v2022 (Từ PACS sang RIS)
+   * Thay thế phẫu thuật cho ca ngực CT Lung-RADS v2026 (Từ PACS sang RIS)
    * CHỈ sửa: Phổi phải, Phổi trái và Kết luận. Mọi cơ quan khác giữ nguyên.
    */
   function applySynthesizedReportToRISEditor(editorEl, aiResult) {
@@ -2032,7 +2032,7 @@
             apiKey: config[STORAGE_KEYS.AI_API_KEY] || DEFAULT_CONFIG.aiKey,
             googleKeysPool: config[STORAGE_KEYS.GOOGLE_KEYS_POOL] || DEFAULT_CONFIG.googleKeysPool,
             preferredModel: config[STORAGE_KEYS.AI_MODEL] || DEFAULT_CONFIG.aiModel,
-            systemPrompt: (config[STORAGE_KEYS.SYSTEM_PROMPT] && config[STORAGE_KEYS.SYSTEM_PROMPT].includes("QUY TẮC BẮT BUỘC VỀ NỐT Ở RÃNH LIÊN THUỲ"))
+            systemPrompt: (config[STORAGE_KEYS.SYSTEM_PROMPT] && config[STORAGE_KEYS.SYSTEM_PROMPT].includes("Lung-RADS v2026"))
               ? config[STORAGE_KEYS.SYSTEM_PROMPT]
               : LUNG_RADS_SYSTEM_PROMPT,
             rawText: currentText
@@ -2081,7 +2081,7 @@
     btn.type = "button";
     btn.className = "pacs-btn-main";
     btn.innerHTML = `📋 Dịch Lung-RADS & Điền RIS (F9)`;
-    btn.title = "Dịch báo cáo theo chuẩn Lung-RADS v2022 và tự động điền sang RIS (Phím tắt: F9)";
+    btn.title = "Dịch báo cáo theo chuẩn Lung-RADS v2026 và tự động điền sang RIS (Phím tắt: F9)";
     btn.style.cssText = "padding:8px 16px; font-size:13px; font-weight:600; color:#fff; background-color:#3182ce; border:none; border-radius:6px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.2);";
 
     btn.addEventListener("click", (e) => {

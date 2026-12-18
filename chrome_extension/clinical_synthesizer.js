@@ -1219,7 +1219,7 @@
     },
 
     /**
-     * Chuẩn hoá câu Kết luận theo chuẩn Lung-RADS v2022
+     * Chuẩn hoá câu Kết luận theo chuẩn Lung-RADS v2026
      */
     sanitizeLungRADSConclusion(conclusionText) {
       if (!conclusionText || !conclusionText.trim()) return conclusionText;
@@ -1333,9 +1333,18 @@
       const types = ["đặc", "kính mờ", "bán đặc", "vôi hoá", "vôi hóa"];
 
       function getSolidTier(mean) {
-        if (mean < 6.0) return 2;
-        if (mean < 8.0) return 3;
-        return 4;
+        const r = Math.round(mean);
+        if (r < 6) return 2;
+        if (r < 8) return 3;
+        if (r < 15) return 4;
+        return 5;
+      }
+
+      function getGgnTier(mean) {
+        const r = Math.round(mean);
+        if (r < 6) return 1;
+        if (r < 30) return 2;
+        return 3;
       }
 
       let changed = true;
@@ -1360,27 +1369,30 @@
                 const c2 = parseInt(c2Str, 10) || 1;
                 const totalCount = c1 + c2;
 
-                const d11 = parseFloat(d11Str.replace(",", "."));
-                const d12 = parseFloat(d12Str.replace(",", "."));
-                const mean1 = m1Str ? parseFloat(m1Str.replace(",", ".")) : (d11 + d12) / 2;
+                const d11 = Math.round(parseFloat(d11Str.replace(",", ".")));
+                const d12 = Math.round(parseFloat(d12Str.replace(",", ".")));
+                const mean1 = m1Str ? Math.round(parseFloat(m1Str.replace(",", "."))) : Math.round((d11 + d12) / 2);
 
-                const d21 = parseFloat(d21Str.replace(",", "."));
-                const d22 = parseFloat(d22Str.replace(",", "."));
-                const mean2 = m2Str ? parseFloat(m2Str.replace(",", ".")) : (d21 + d22) / 2;
+                const d21 = Math.round(parseFloat(d21Str.replace(",", ".")));
+                const d22 = Math.round(parseFloat(d22Str.replace(",", ".")));
+                const mean2 = m2Str ? Math.round(parseFloat(m2Str.replace(",", "."))) : Math.round((d21 + d22) / 2);
 
                 if (type === "đặc" && getSolidTier(mean1) !== getSolidTier(mean2)) {
                   return match;
                 }
+                if (type === "kính mờ" && getGgnTier(mean1) !== getGgnTier(mean2)) {
+                  return match;
+                }
 
-                let maxDimStr = `${d11Str}×${d12Str}`;
+                let maxDimStr = `${d11}×${d12}`;
                 let maxMean = mean1;
                 if (mean2 > mean1) {
-                  maxDimStr = `${d21Str}×${d22Str}`;
+                  maxDimStr = `${d21}×${d22}`;
                   maxMean = mean2;
                 }
 
                 const isCalc = type.includes("vôi");
-                const formattedMean = (maxMean % 1 !== 0) ? maxMean.toFixed(1) : String(maxMean);
+                const formattedMean = String(Math.round(maxMean));
                 const meanPart = isCalc ? "" : ` (đường kính trung bình ${formattedMean} mm)`;
 
                 changed = true;
@@ -1395,8 +1407,8 @@
     },
 
     /**
-     * Chuẩn hoá toàn bộ báo cáo Lung-RADS (Mô tả + Kết luận)
-     * - Tự động tính và chuẩn hóa đường kính trung bình ra 1 số sau dấu phẩy (.5)
+     * Chuẩn hoá toàn bộ báo cáo Lung-RADS v2026 (Mô tả + Kết luận)
+     * - Tự động làm tròn trục dài/trục ngắn và đường kính trung bình đến số nguyên mm gần nhất
      * - Không kết luận nếu không mô tả: dày màng phổi khu trú
      * - Đồng bộ 2 chiều nốt vôi hoá và nốt ở rãnh liên thuỳ (oblique fissure, horizontal fissure)
      */
@@ -1404,14 +1416,15 @@
       if (!reportText) return "";
       let text = reportText.normalize("NFC");
 
-      // 1. Tự động tính và chuẩn hóa đường kính trung bình ra đúng 1 số sau dấu phẩy (.5) nếu có phần lẻ: vd 3.5 mm, 4.5 mm, 2.5 mm, 5.5 mm (hỗ trợ cả dấu phẩy 3,5 mm)
+      // 1. Tự động làm tròn trục dài/trục ngắn & đường kính trung bình đến số nguyên mm gần nhất theo chuẩn ACR Lung-RADS v2026
       text = text.replace(/(kích\s+thước(?:\s+(?:lớn\s+nhất|lớn))?\s+)(\d+(?:[.,]\d+)?)\s*[×xX*]\s*(\d+(?:[.,]\d+)?)\s*mm\s*\(\s*đường\s+kính\s+trung\s+bình\s+([0-9.,]+)\s*mm\s*\)/gi, function(match, prefix, d1Str, d2Str, oldMeanStr) {
         const d1 = parseFloat(d1Str.replace(",", "."));
         const d2 = parseFloat(d2Str.replace(",", "."));
         if (isNaN(d1) || isNaN(d2)) return match;
-        const trueMean = (d1 + d2) / 2;
-        const formattedMean = (trueMean % 1 !== 0) ? trueMean.toFixed(1) : String(trueMean);
-        return `${prefix}${d1Str}×${d2Str} mm (đường kính trung bình ${formattedMean} mm)`;
+        const r1 = Math.round(d1);
+        const r2 = Math.round(d2);
+        const trueMean = Math.round((r1 + r2) / 2);
+        return `${prefix}${r1}×${r2} mm (đường kính trung bình ${trueMean} mm)`;
       });
 
       // 1.2. Xoá "(đường kính trung bình ... mm)" ở nốt vôi hoá (quy tắc: nốt vôi hoá chỉ ghi kích thước, không ghi đường kính trung bình)
@@ -1509,7 +1522,7 @@
           if (!kl) return false;
           const sentences = kl.split(/(?<=[.!?])\s+/);
           for (const s of sentences) {
-            if (!/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(s)) continue;
+            if (!/vôi\s*ho[áa]/i.test(s)) continue;
             if (side === "right") {
               if (/phổi\s*phải|hai\s*phổi|2\s*phổi/i.test(s)) return true;
             } else if (side === "left") {
@@ -1588,12 +1601,12 @@
               }
 
               if (isCalc) {
-                toInject.push(`${fissureName} có 1 nốt vôi hoá${dim ? " kích thước " + dim + " mm" : ""}.`);
+                const calcDim = dim ? dim.split("×").map(s => Math.round(parseFloat(s.trim().replace(",", ".")))).join("×") : "";
+                toInject.push(`${fissureName} có 1 nốt vôi hoá${calcDim ? " kích thước " + calcDim + " mm" : ""}.`);
               } else if (dim) {
-                const parts = dim.split("×").map(s => parseFloat(s.trim().replace(",", ".")));
-                const mean = (parts[0] + parts[1]) / 2;
-                const formattedMean = (mean % 1 !== 0) ? mean.toFixed(1) : String(mean);
-                toInject.push(`${fissureName} có 1 nốt ${type} kích thước ${dim} mm (đường kính trung bình ${formattedMean} mm).`);
+                const parts = dim.split("×").map(s => Math.round(parseFloat(s.trim().replace(",", "."))));
+                const mean = Math.round((parts[0] + parts[1]) / 2);
+                toInject.push(`${fissureName} có 1 nốt ${type} kích thước ${parts[0]}×${parts[1]} mm (đường kính trung bình ${mean} mm).`);
               }
             }
           }
@@ -1658,7 +1671,7 @@
           klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi phải");
         } else if (!rightHasVoi && leftHasVoi && /(?:vôi\s*ho[áa])[^.(]*hai\s+phổi/i.test(klBody)) {
           klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi trái");
-        } else if ((rightHasVoi || leftHasVoi) && !/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(klBody)) {
+        } else if ((rightHasVoi || leftHasVoi) && !/vôi\s*ho[áa]/i.test(klBody)) {
           let voiKl = "";
           if (rightHasVoi && leftHasVoi) {
             voiKl = "Vài nốt vôi hoá hai phổi (Lung-RADS 1).";
@@ -1731,18 +1744,58 @@
         if (/Lung-RADS\s+4A/i.test(klBody)) {
           const allSolid4 = [...motaPart.matchAll(/nốt\s+đặc[^.\n]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm([^.\n]*)/gi)];
           const shouldBe4B = allSolid4.some(m => {
-            const meanVal = parseFloat(m[1].replace(",", "."));
+            const meanVal = Math.round(parseFloat(m[1].replace(",", ".")));
             const tail = m[2] || "";
             if (isNaN(meanVal)) return false;
             if (/tua\s*gai/i.test(tail)) return false;
-            if (meanVal >= 15.0) return true;
-            if (meanVal >= 13.0 && (/co\s+kéo\s+màng\s+phổi|th[uù][yỳ]\s+múi/i.test(tail) || /lobulated|pleural\s+indentation/i.test(rawText || ""))) return true;
+            if (meanVal >= 15) return true;
+            if (meanVal >= 13 && (/co\s+kéo\s+màng\s+phổi|th[uù][yỳ]\s+múi/i.test(tail) || /lobulated|pleural\s+indentation/i.test(rawText || ""))) return true;
             return false;
           });
           if (shouldBe4B) {
             klBody = klBody.replace(/Lung-RADS\s+4A/gi, "Lung-RADS 4B");
           }
         }
+
+        // Rule C (ACR Lung-RADS v2026): Nốt kính mờ thuần tuý (pGGN) có đường kính trung bình < 6 mm (<= 5mm)
+        // Nếu Kết luận xếp nhầm vào (Lung-RADS 2) và không đi kèm nốt đặc/bán đặc trong cùng vế -> Hạ về (Lung-RADS 1)!
+        klBody = klBody.replace(/([^.()]*?(?<![\p{L}\p{N}])nốt\s+kính\s+mờ(?![\p{L}\p{N}])[^.()]*?)\(\s*Lung-RADS\s+2\s*\)/giu, function(match, clause) {
+          if (/(?<![\p{L}\p{N}])(?:nốt\s+đặc|bán\s+đặc|đặc\s+và)(?![\p{L}\p{N}])/iu.test(clause)) return match;
+          let targetLines = [];
+          if (/phổi\s+phải/i.test(clause) && !/phổi\s+trái|hai\s+phổi/i.test(clause)) {
+            targetLines = [rightLine];
+          } else if (/phổi\s+trái/i.test(clause) && !/phổi\s+phải|hai\s+phổi/i.test(clause)) {
+            targetLines = [leftLine];
+          } else {
+            targetLines = [rightLine, leftLine];
+          }
+          const lobeM = clause.match(/th[uù][yỳ]\s+(trên|giữa|dưới)/i);
+          const targetLobe = lobeM ? lobeM[1].toLowerCase() : null;
+
+          let hasGgnGe6 = false;
+          let foundAnyGgn = false;
+          for (const tLine of targetLines) {
+            if (!tLine) continue;
+            const sentences = tLine.split(/(?<=\.)\s+/);
+            for (const sent of sentences) {
+              if (targetLobe && !new RegExp("th[uù][yỳ]\\s+" + targetLobe, "i").test(sent)) continue;
+              const ggnMatches = [...sent.matchAll(/nốt\s+kính\s+mờ[^.;]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm/gi)];
+              for (const gm of ggnMatches) {
+                const meanVal = Math.round(parseFloat(gm[1].replace(",", ".")));
+                if (!isNaN(meanVal)) {
+                  foundAnyGgn = true;
+                  if (meanVal >= 6) {
+                    hasGgnGe6 = true;
+                  }
+                }
+              }
+            }
+          }
+          if (foundAnyGgn && !hasGgnGe6) {
+            return clause + "(Lung-RADS 1)";
+          }
+          return match;
+        });
 
         // C. CHỐNG LỖI ĐẢO BÊN / GHI "HAI PHỔI" KHI 1 BÊN PHỔI BÌNH THƯỜNG (Ca fb_20261026_045433):
         const rightNormal = /trường\s+phổi\s+sáng\s+đều|không\s+thấy\s+tổn\s+thương\s+dạng\s+nốt/i.test(rightLine) && !/\bnốt\s+(?:đặc|kính\s+mờ|bán\s+đặc|vôi\s+ho[áa])/i.test(rightLine);
@@ -1780,7 +1833,7 @@
       return text;
     },
 
-    version: 1794022800
+    version: 1797600000
   };
 
   const ModalityDetector = {

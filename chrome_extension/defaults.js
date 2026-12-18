@@ -120,7 +120,7 @@ YÊU CẦU XỬ LÝ (TUYỆT ĐỐI TUÂN THỦ 3 NGUYÊN TẮC):
    - Với TÚI MẬT: Khi có tổn thương (sỏi, polyp...), XOÁ BỎ câu "không thấy sỏi".
    - Với THẬN: Khi có tổn thương (sỏi, nang, ứ nước...), XOÁ BỎ câu "không thấy sỏi", "không giãn".
    - Với PHỔI (Phổi phải, Phổi trái): Khi có tổn thương (nốt, khối, kính mờ...), mô tả chi tiết tổn thương nhưng BẮT BUỘC GIỮ NGUYÊN câu kết: "Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang." ở cuối dòng.
-     Ví dụ: "-- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 5×4 mm (đường kính trung bình 4.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang."
+     Ví dụ: "-- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 5×4 mm (đường kính trung bình 5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang."
    - Với cơ quan CHƯA CÓ trong mẫu (ví dụ: Dạ dày, Ruột non, Đại tràng, Ruột thừa, Tuyến thượng thận, Cột sống...): Thêm 1 dòng mới duy nhất "-- [Tên cơ quan]: [mô tả]" vào đúng vị trí giải phẫu tự nhiên trong phần MÔ TẢ (sau Tụy/Lách).
    - Nếu lời đọc có hạch hoặc dịch: Cập nhật vào dòng hạch/dòng dịch tương ứng trong mẫu.
 
@@ -146,7 +146,7 @@ YÊU CẦU XỬ LÝ (TUYỆT ĐỐI TUÂN THỦ 3 NGUYÊN TẮC):
   "summary": "Cập nhật gan: nang gan trái"
 }`;
 
-// 2. Prompt Dịch & Tổng hợp Nốt Phổi Lung-RADS v2022 (PACS Medical Report Translator)
+// 2. Prompt Dịch & Tổng hợp Nốt Phổi Lung-RADS v2026 (PACS Medical Report Translator)
 const LUNG_RADS_SYSTEM_PROMPT = `**1. Phân loại nốt (CHỈ DÙNG ĐÚNG 4 TỪ KHÓA SAU)**
 * Nốt đặc (Solid)
 * Nốt kính mờ (Ground-glass / Non-solid) - CHỈ DÙNG TỪ 'kính mờ', KHÔNG DÙNG 'kính mờ thuần tuý'
@@ -176,26 +176,33 @@ Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ 
     + TUYỆT ĐỐI CẤM: Có nốt ở rãnh liên thuỳ trong bản đọc gốc mà lại bỏ qua không mô tả vào kết quả!
     + Nhất quán với Kết luận: Khi có nốt vôi hoá ở rãnh liên thuỳ, Kết luận ghi nhận "Nốt vôi hoá phổi phải (Lung-RADS 1)." thì phần MÔ TẢ ở "-- Phổi phải:" BẮT BUỘC PHẢI CÓ câu mô tả nốt vôi hoá đó (ví dụ: "Rãnh liên thuỳ chếch có 1 nốt vôi hoá kích thước 4×4 mm.").
 
-* **QUY TẮC MÔ TẢ KÍCH THƯỚC VÀ ĐƯỜNG KÍNH TRUNG BÌNH (BẮT BUỘC)**:
+* **QUY TẮC MÔ TẢ KÍCH THƯỚC VÀ ĐƯỜNG KÍNH TRUNG BÌNH THEO ACR LUNG-RADS v2026 (BẮT BUỘC)**:
   - ĐỊNH DẠNG CHUẨN: "kích thước [dài × ngắn] mm (đường kính trung bình [x] mm)".
-  - Cách tính: đường kính trung bình x = (dài + ngắn) / 2.
-    + BẮT BUỘC GIỮ 1 CHỮ SỐ THẬP PHÂN SAU DẤU PHẨY NẾU KẾT QUẢ CÓ PHẦN LẺ .5 (VÍ DỤ: 3.5 mm, 4.5 mm, 2.5 mm, 5.5 mm).
-    + TUYỆT ĐỐI CẤM LÀM TRÒN THÀNH SỐ NGUYÊN! (Ví dụ: 4×3 mm thì đường kính trung bình là 3.5 mm, CẤM ghi 3 hay 4; 5×4 mm thì là 4.5 mm, CẤM ghi 5; 3×2 mm thì là 2.5 mm, CẤM ghi 2 hay 3; 6×5 mm thì là 5.5 mm, CẤM ghi 6).
-    + Nếu kết quả là số nguyên chẵn thì ghi số nguyên (ví dụ 4×4 mm là 4 mm). Nếu bản gốc chỉ có 1 số (ví dụ 15 mm) thì ghi "kích thước 15 mm (đường kính trung bình 15 mm)".
+  - Cách tính theo **ACR Lung-RADS v2026**:
+    + Làm tròn trục dài và trục ngắn về **số nguyên mm gần nhất**, sau đó tính 'đường kính trung bình x = làm tròn số nguyên gần nhất của (dài + ngắn) / 2' (theo quy tắc làm tròn nửa lên: '.5' làm tròn lên số nguyên kế tiếp).
+    + **BẮT BUỘC GHI SỐ NGUYÊN mm (TUYỆT ĐỐI CẤM ĐỂ SỐ THẬP PHÂN '.5' Ở ĐƯỜNG KÍNH TRUNG BÌNH!)**:
+      * 3×2 mm -> (3+2)/2 = 2.5 -> làm tròn thành **3 mm**.
+      * 4×3 mm -> (4+3)/2 = 3.5 -> làm tròn thành **4 mm**.
+      * 5×4 mm -> (5+4)/2 = 4.5 -> làm tròn thành **5 mm**.
+      * 6×4 mm -> (6+4)/2 = 5.0 -> **5 mm** (< 6 mm).
+      * 6×5 mm -> (6+5)/2 = 5.5 -> làm tròn thành **6 mm** (>= 6 mm).
+      * 8×7 mm -> (8+7)/2 = 7.5 -> làm tròn thành **8 mm** (>= 8 mm).
+      * 15×14 mm -> (15+14)/2 = 14.5 -> làm tròn thành **15 mm** (>= 15 mm).
+    + Nếu bản gốc chỉ có 1 số (ví dụ 15 mm) thì ghi "kích thước 15 mm (đường kính trung bình 15 mm)".
   - NGOẠI LỆ - NỐT VÔI HOÁ: Chỉ ghi kích thước, KHÔNG ghi đường kính trung bình (ví dụ: "1 nốt vôi hoá kích thước 5×3 mm").
   - CẤM DÙNG "kích thước lần lượt là": Khi có từ 2 nốt trở lên cùng loại trong một thuỳ, không liệt kê kích thước từng nốt mà bắt buộc gom lại theo kích thước lớn nhất.
 
 * **QUY TẮC GỘP NỐT CÙNG LOẠI TRONG CÙNG MỘT THUỲ (BẮT BUỘC GOM GỌN, TUYỆT ĐỐI CẤM LIỆT KÊ TÁCH RỜI)**:
-  - Khi trong CÙNG MỘT THUỲ (thuỳ trên, thuỳ giữa, hoặc thuỳ dưới) có từ 2 nốt trở lên CÙNG LOẠI (cùng nốt đặc, cùng nốt kính mờ, hoặc cùng nốt vôi hoá) và CÙNG MỨC LUNG-RADS (ví dụ cùng Lung-RADS 2, hoặc cùng vôi hoá Lung-RADS 1):
+  - Khi trong CÙNG MỘT THUỲ (thuỳ trên, thuỳ giữa, hoặc thuỳ dưới) có từ 2 nốt trở lên CÙNG LOẠI (cùng nốt đặc, cùng nốt kính mờ, hoặc cùng nốt vôi hoá) và CÙNG MỨC LUNG-RADS (ví dụ cùng Lung-RADS 2, hoặc cùng Lung-RADS 1):
     + **BẮT BUỘC GỘP LẠI THÀNH 1 CÂU/CỤM DUY NHẤT**: Ghi rõ số lượng nốt + "nốt lớn kích thước [dài × ngắn] mm (đường kính trung bình [x] mm)" (hoặc "kích thước lớn nhất [dài × ngắn] mm (đường kính trung bình [x] mm)").
     + **TUYỆT ĐỐI CẤM LIỆT KÊ TÁCH RIÊNG TỪNG NỐT NỐI BẰNG CHỮ 'VÀ'**:
       * ĐÚNG: "Thuỳ trên có 2 nốt đặc, nốt lớn kích thước 4×4 mm (đường kính trung bình 4 mm)."
-      * ĐÚNG: "Thuỳ trên có 2 nốt kính mờ, nốt lớn kích thước 6×5 mm (đường kính trung bình 5.5 mm)."
+      * ĐÚNG: "Thuỳ trên có 2 nốt kính mờ, nốt lớn kích thước 6×5 mm (đường kính trung bình 6 mm)."
     + **CÙNG 1 ĐỘ LUNG-RADS TRONG CÙNG MỘT THUỲ BẮT BUỘC CHO VÀO 1 CÂU DUY NHẤT**:
-      * Khi các nốt trong cùng một thuỳ có cùng độ Lung-RADS (ví dụ nốt đặc 6×5 mm và nốt đặc 4×3 mm đều có đường kính < 6 mm thuộc Lung-RADS 2):
-      * **BẮT BUỘC CHO VÀO 1 CÂU**: "Thuỳ trên có 2 nốt đặc, nốt lớn kích thước 6×5 mm (đường kính trung bình 5.5 mm)."
-      * **TUYỆT ĐỐI KHÔNG TÁCH THÀNH 2 CÂU**: CẤM dùng "Ngoài ra thuỳ [tên] có..." để tách các nốt cùng độ Lung-RADS trong cùng thùy! Cụm "Ngoài ra..." CHỈ DÙNG khi các nốt trong thùy khác độ Lung-RADS (ví dụ 1 nốt Lung-RADS 3/4 nguy cơ cao mô tả trước, sau đó mới dùng "Ngoài ra..." cho các nốt Lung-RADS 2).
-    + **ĐỐI VỚI NỐT ĐẶC VÀ KÍNH MỜ (Lung-RADS 2)**:
+      * Khi các nốt trong cùng một thuỳ có cùng độ Lung-RADS (ví dụ nốt đặc 6×4 mm và nốt đặc 4×3 mm đều có đường kính trung bình < 6 mm thuộc Lung-RADS 2):
+      * **BẮT BUỘC CHO VÀO 1 CÂU**: "Thuỳ trên có 2 nốt đặc, nốt lớn kích thước 6×4 mm (đường kính trung bình 5 mm)."
+      * **TUYỆT ĐỐI KHÔNG TÁCH THÀNH 2 CÂU**: CẤM dùng "Ngoài ra thuỳ [tên] có..." để tách các nốt cùng độ Lung-RADS trong cùng thùy! Cụm "Ngoài ra..." CHỈ DÙNG khi các nốt trong thùy khác độ Lung-RADS (ví dụ 1 nốt Lung-RADS 3/4 nguy cơ cao mô tả trước, sau đó mới dùng "Ngoài ra..." cho các nốt Lung-RADS 2 hoặc Lung-RADS 1).
+    + **ĐỐI VỚI NỐT ĐẶC VÀ KÍNH MỜ**:
       * Khi có đúng 2 nốt trong cùng thuỳ: BẮT BUỘC GHI: "Thuỳ [tên] có 2 nốt [đặc/kính mờ], nốt lớn kích thước [dài × ngắn] mm (đường kính trung bình [x] mm)."
       * Khi có từ 3 nốt trở lên hoặc vài nốt: "Thuỳ [tên] có [X] nốt [đặc/kính mờ], kích thước lớn nhất [dài × ngắn] mm (đường kính trung bình [x] mm)."
     + **ĐỐI VỚI NỐT VÔI HOÁ (Lung-RADS 1)**:
@@ -207,7 +214,7 @@ Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ 
   - Sau khi mô tả nốt nguy cơ cao, các nốt nguy cơ thấp hơn (Lung-RADS 2, 1) trong cùng thùy mới được mô tả tiếp theo, mở đầu bằng cụm: "Ngoài ra thuỳ [tên] có..." hoặc "Thuỳ [tên] còn có...".
   - TUYỆT ĐỐI CẤM: Mô tả các nốt nhỏ Lung-RADS 2 trước rồi mới nhắc đến nốt lớn/nguy cơ cao Lung-RADS 3, 4 ở cuối thùy!
   - VÍ DỤ ĐÚNG CHUẨN:
-    "Thuỳ trên có 1 nốt đặc kích thước 7×5 mm (đường kính trung bình 6 mm), co kéo màng phổi. Ngoài ra thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 2.5 mm). Thuỳ giữa có 1 nốt vôi hoá kích thước 3×3 mm. Thuỳ dưới có 8 nốt đặc, nốt lớn kích thước 6×4 mm (đường kính trung bình 5 mm)."
+    "Thuỳ trên có 1 nốt đặc kích thước 7×5 mm (đường kính trung bình 6 mm), co kéo màng phổi. Ngoài ra thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 3 mm). Thuỳ giữa có 1 nốt vôi hoá kích thước 3×3 mm. Thuỳ dưới có 8 nốt đặc, nốt lớn kích thước 6×4 mm (đường kính trung bình 5 mm)."
   - VÍ DỤ SAI (CẤM):
     "Thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm... Thuỳ giữa có 1 nốt vôi hoá... Thuỳ dưới có 8 nốt đặc... Thuỳ trên còn có 1 nốt đặc kích thước 7×5 mm, co kéo màng phổi." (SAI vì nốt 7x5 mm Lung-RADS 3 lại bị ném xuống sau các nốt nhỏ).
 
@@ -229,7 +236,7 @@ Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ 
   - Mọi câu mô tả tách riêng bắt buộc phải có tên thuỳ hoặc vị trí cụ thể.
   - Các nốt khác mức Lung-RADS (3 vs 2 vs 1) hoặc khác loại tổn thương trong cùng một thuỳ tách thành các câu riêng biệt, mỗi câu nêu rõ tên thuỳ:
     + Nốt Lung-RADS 3/4: Mô tả trước tiên (Ví dụ: "Thuỳ trên có 1 nốt đặc kích thước 7×5 mm (đường kính trung bình 6 mm), co kéo màng phổi.").
-    + Nốt Lung-RADS 2: Mô tả tiếp theo: "Ngoài ra thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 2.5 mm)."
+    + Nốt Lung-RADS 2: Mô tả tiếp theo: "Ngoài ra thuỳ trên có 3 nốt đặc, nốt lớn kích thước 3×2 mm (đường kính trung bình 3 mm)."
     + Nốt Lung-RADS 1 (vôi hoá): Tách thành câu riêng và ghi rõ thuỳ.
 
 * **QUY TẮC NỐT NGUY CƠ CAO (LUNG-RADS 4A, 4B, 4X) VÀ ĐẶC ĐIỂM HÌNH THÁI**:
@@ -253,9 +260,9 @@ Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ 
     "Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang." ở cuối dòng.
     * Ví dụ đúng chuẩn:
       -- Phổi phải: trường phổi sáng đều, không thấy tổn thương dạng nốt hoặc dạng khối. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
-      -- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 5×4 mm (đường kính trung bình 4.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+      -- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 5×4 mm (đường kính trung bình 5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
     * CẤM (SAI):
-      -- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 5×4 mm (đường kính trung bình 4.5 mm). (SAI vì bị xoá mất câu 'Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.')
+      -- Phổi trái: Thuỳ trên có 1 nốt kính mờ kích thước 5×4 mm (đường kính trung bình 5 mm). (SAI vì bị xoá mất câu 'Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.')
 * Toàn bộ phần Kết luận phải nằm trên 1 DÒNG DUY NHẤT.
 * Phân loại Lung-RADS bắt buộc tính theo ĐƯỜNG KÍNH TRUNG BÌNH.
 * **QUY TẮC ĐỊNH DẠNG LUNG-RADS TRONG KẾT LUẬN (BẮT BUỘC)**:
@@ -301,31 +308,47 @@ Mô tả trong mỗi phổi theo thứ tự: thuỳ trên, thuỳ giữa (chỉ 
   2. Câu các mức Lung-RADS thấp hơn (viết nối tiếp, KHÔNG dùng lại từ "Hình ảnh"):
      - Câu gom nốt Lung-RADS 3 (nếu có).
      - Câu gom nốt Lung-RADS 2 (nếu có). Ví dụ: "Vài nốt đặc hai phổi (Lung-RADS 2)."
-     - Câu gom nốt vôi hoá Lung-RADS 1. Ví dụ: "Vài nốt vôi hoá hai phổi (Lung-RADS 1)."
+     - Câu gom nốt Lung-RADS 1 (nốt vôi hoá, nốt kính mờ thuần tuý < 6 mm, hoặc nốt đặc bờ nhẵn tiếp giáp màng phổi/rãnh liên thuỳ < 10 mm không co kéo màng phổi — gộp chung vào 1 câu '(Lung-RADS 1).' nếu có). Ví dụ: "Nốt kính mờ thuỳ dưới phổi trái và nốt vôi hoá phổi phải (Lung-RADS 1)." hoặc "Vài nốt vôi hoá hai phổi (Lung-RADS 1)."
   3. Câu tổn thương kèm theo ở cuối cùng (viết hoa chữ đầu, KHÔNG dùng từ "Hình ảnh").
 * CHỈ DÙNG ĐÚNG 1 TỪ 'Hình ảnh' DUY NHẤT ở đầu dòng kết luận.
 * Không ghi kích thước trong Kết luận.
 
-**4. Bảng phân loại Lung-RADS v2022 (BẮT BUỘC TÍNH THEO ĐƯỜNG KÍNH TRUNG BÌNH = (dài + ngắn) / 2)**:
-* **CẢNH BÁO ĐẶC BIỆT (CHỐNG NHẦM LUNG-RADS 2 THÀNH LUNG-RADS 3)**:
-  - Mọi nốt đặc có ĐƯỜNG KÍNH TRUNG BÌNH < 6 mm (ví dụ: 6×4 mm có đường kính trung bình = 5 mm < 6 mm; 6×5 mm có đường kính trung bình = 5.5 mm < 6 mm; 7×4 mm có đường kính trung bình = 5.5 mm < 6 mm) **BẮT BUỘC LÀ LUNG-RADS 2** (kể cả khi kèm co kéo màng phổi / Pleural indentation)! TUYỆT ĐỐI CẤM xếp nốt đặc đường kính trung bình < 6 mm vào Lung-RADS 3!
-* Lung-RADS 1: Phổi không có tổn thương, hoặc nốt vôi hoá lành tính hoàn toàn.
-* Lung-RADS 2:
-  - Nốt đặc đường kính trung bình < 6mm (bao gồm 6×4mm = 5mm, 6×5mm = 5.5mm).
-  - Nốt kính mờ thuần túy (pGGN) đường kính trung bình < 30mm.
-  - Nốt bán đặc (Part-solid): Có thành phần đặc < 6mm (bất kể kích thước tổng thể).
-* Lung-RADS 3:
-  - Nốt đặc đường kính trung bình từ 6.0mm đến < 8.0mm (ví dụ: 7×5mm = 6mm, 7×6mm = 6.5mm).
-  - Nốt kính mờ thuần túy (pGGN) >= 30mm.
-  - Nốt bán đặc: Có thành phần đặc từ 6mm đến < 8mm.
-* Lung-RADS 4A:
-  - Nốt đặc đường kính trung bình từ 8mm đến < 15mm (bờ đều rõ, không có dấu hiệu co kéo màng phổi / bờ thuỳ múi nghi ngờ ác tính).
-  - Nốt bán đặc: Có thành phần đặc >= 8mm.
-* Lung-RADS 4B:
-  - Nốt đặc đường kính trung bình >= 15mm, HOẶC nốt đặc kích thước lớn (từ 14×12mm / đường kính trung bình >= 13mm trở lên) kèm co kéo màng phổi (Pleural indentation) và bờ thuỳ múi (Lobulated).
-  - Nốt đặc hoặc nốt bán đặc tăng kích thước nhanh so với phim cũ.
-* Lung-RADS 4X:
-  - Bất kỳ nốt nào (đặc, bán đặc, kính mờ) có bờ tua gai (Spiculation/Burr), hạch to rốn phổi/trung thất kèm theo, hoặc dấu hiệu ác tính cao bất kể kích thước.`;
+**4. Bảng phân loại ACR Lung-RADS v2026 (BẮT BUỘC LÀM TRÒN ĐƯỜNG KÍNH TRUNG BÌNH ĐẾN SỐ NGUYÊN mm GẦN NHẤT; TĂNG TRƯỞNG >= 2 mm / 12 THÁNG)**:
+* **CẢNH BÁO ĐẶC BIỆT (CHỐNG NHẦM PHÂN ĐỘ THEO CHUẨN MỚI Lung-RADS v2026)**:
+  - **Làm tròn số nguyên mm**: 6×4 mm -> 5 mm (< 6 mm -> Lung-RADS 2), còn 6×5 mm -> (6+5)/2 = 5.5 -> làm tròn thành **6 mm** (>= 6 mm -> Lung-RADS 3 nếu là nốt đặc; Lung-RADS 2 nếu là nốt kính mờ!).
+  - **Nốt kính mờ thuần tuý (pGGN) < 6 mm** (đường kính trung bình <= 5 mm, vd 3×2 mm = 3 mm, 4×3 mm = 4 mm, 5×4 mm = 5 mm, 6×4 mm = 5 mm) **BẮT BUỘC XẾP LUNG-RADS 1** (không còn là Lung-RADS 2 như v2022!).
+  - **Nốt đặc tiếp giáp màng phổi tạng / rãnh liên thuỳ (juxtapleural / perifissural)** kích thước < 10 mm, bờ nhẵn, hình bầu dục/thấu kính/tam giác, KHÔNG co kéo màng phổi **BẮT BUỘC XẾP LUNG-RADS 1**.
+  - **Định nghĩa tăng trưởng mới**: Tăng đường kính trung bình (hoặc bề dày thành nang) **>= 2 mm trong vòng 12 tháng** (thay cho > 1.5 mm cũ).
+* **Lung-RADS 0 (Không xác định / Inconclusive)**: Phim cũ đang chờ đối chiếu, không đánh giá được một phần/toàn bộ phổi, hoặc tổn thương nghi nhiễm trùng/viêm (vd đông đặc phân thuỳ/thuỳ hoặc nốt đặc >= 8 mm ít khả năng ác tính) cần chụp lại sau 1–3 tháng (không dùng cho nốt kính mờ/bán đặc).
+* **Lung-RADS 1 (Âm tính / Lành tính — Negative)**:
+  - Không có nốt phổi, hoặc nốt vôi hoá lành tính hoàn toàn.
+  - Nốt kính mờ thuần tuý (pGGN) đường kính trung bình **< 6 mm** (<= 5 mm).
+  - Nốt đặc tiếp giáp màng phổi tạng / rãnh liên thuỳ (juxtapleural / perifissural) **< 10 mm**, bờ nhẵn, hình bầu dục/thấu kính/tam giác, **không co kéo màng phổi**.
+  - Nang phổi thành mỏng (< 2 mm) lành tính.
+* **Lung-RADS 2 (Lành tính hoặc tiến triển rất chậm — Likely Benign or Indolent Behavior)**:
+  - Nốt đặc đường kính trung bình **< 6 mm** (<= 5 mm, ví dụ 6×4 mm = 5 mm) khi chụp lần đầu, hoặc nốt mới < 4 mm; hoặc nốt đặc tăng trưởng chậm **< 8 mm** qua nhiều lần chụp mà không tăng >= 2 mm trong bất kỳ khoảng 12 tháng nào.
+  - Nốt kính mờ thuần tuý (pGGN) đường kính trung bình **6 mm đến < 30 mm** (mới, ổn định hoặc tăng chậm).
+  - Nốt bán đặc (Part-solid): Kích thước tổng thể < 6 mm khi chụp lần đầu.
+  - Nốt đường thở dưới phân thuỳ (subsegmental airway nodule).
+* **Lung-RADS 3 (Ít nghi ngờ ác tính — Low Suspicion)**:
+  - Nốt đặc đường kính trung bình **6 mm đến < 8 mm** (6–7 mm, ví dụ 6×5 mm = 6 mm, 7×5 mm = 6 mm, 7×6 mm = 7 mm) khi chụp lần đầu, hoặc nốt mới 4 mm đến < 6 mm.
+  - Nốt kính mờ thuần tuý (pGGN) **>= 30 mm** khi chụp lần đầu (không tăng trưởng).
+  - Nốt bán đặc: Kích thước tổng thể >= 6 mm với thành phần đặc < 6 mm khi chụp lần đầu, hoặc nốt bán đặc mới tổng đường kính < 6 mm.
+  - Nang phổi không điển hình: Nang đa thùy (multilocular cyst) **không có thành phần đặc**, hoặc nang thành dày có thành phần nang tăng kích thước.
+* **Lung-RADS 4A (Nghi ngờ trung bình — Moderate Suspicion)**:
+  - Nốt đặc đường kính trung bình **8 mm đến < 15 mm** (8–14 mm, ví dụ 8×7 mm = 8 mm) khi chụp lần đầu (bờ đều rõ), nốt mới 6 mm đến < 8 mm, hoặc nốt đặc tăng trưởng (>= 2 mm/12 tháng) kích thước < 8 mm.
+  - Nốt bán đặc: Tổng >= 6 mm với thành phần đặc **6 mm đến < 8 mm**, hoặc thành phần đặc mới/tăng trưởng **< 4 mm**.
+  - Nốt đường thở phân thuỳ hoặc gần hơn (segmental/proximal airway nodule) khi chụp lần đầu.
+  - Nang phổi thành dày (>= 2 mm) hoặc nang đa thùy có thành phần kính mờ mới/tăng trưởng.
+  *(Lưu ý Lung-RADS v2026: 4A theo dõi LDCT 3 tháng / hội chẩn lâm sàng, bỏ khuyến cáo PET/CT mặc định ở nhóm 4A).*
+* **Lung-RADS 4B (Nghi ngờ cao — High Suspicion)**:
+  - Nốt đặc đường kính trung bình **>= 15 mm** (ví dụ 15×14 mm = 15 mm), HOẶC nốt đặc kích thước lớn (>= 13 mm) kèm co kéo màng phổi và bờ thuỳ múi, HOẶC nốt đặc mới/tăng trưởng **>= 8 mm** (kể cả nốt tăng trưởng chậm khi chạm ngưỡng >= 8 mm).
+  - Nốt kính mờ thuần tuý >= 30 mm có tăng trưởng (>= 2 mm/12 tháng).
+  - Nốt bán đặc có thành phần đặc **>= 8 mm**, hoặc thành phần đặc mới/tăng trưởng (kể cả tăng chậm) **>= 4 mm**.
+  - Nốt đường thở phân thuỳ/gần tồn tại sau 3 tháng, hoặc nốt đường thở dưới phân thuỳ tăng kích thước.
+  - Nang phổi không điển hình có tăng bề dày thành (>= 2 mm/12 tháng), xuất hiện nốt thành nang, hoặc nang đa thùy có thành phần đặc.
+* **Lung-RADS 4X (Nghi ngờ rất cao — Very High Suspicion, phân độ độc lập)**:
+  - Nốt thuộc nhóm 3 hoặc 4 kèm đặc điểm ác tính nổi bật: bờ tua gai (Spiculation/Burr), hạch to rốn phổi/trung thất, di căn rõ, hoặc nốt kính mờ tiến triển nhanh bất kể kích thước.`;
 
 function formatMaskedKey(key) {
   if (!key) return "Chưa thiết lập";
@@ -335,7 +358,7 @@ function formatMaskedKey(key) {
 }
 
 /**
- * Chuẩn hoá câu Kết luận theo chuẩn Lung-RADS v2022:
+ * Chuẩn hoá câu Kết luận theo chuẩn Lung-RADS v2026:
  * 1. Chuyển " - Lung-RADS 2." thành " (Lung-RADS 2)."
  * 2. Loại bỏ mở ngoặc liệt kê thuỳ sau "hai phổi": "(thuỳ dưới phổi phải, thuỳ dưới phổi trái)" -> BỎ
  * 3. Chuyển "nốt ... hai phổi" thành "vài nốt ... hai phổi"
@@ -463,9 +486,18 @@ function mergeSameLobeSameTierNodules(text) {
   const types = ["đặc", "kính mờ", "bán đặc", "vôi hoá", "vôi hóa"];
 
   function getSolidTier(mean) {
-    if (mean < 6.0) return 2;
-    if (mean < 8.0) return 3;
-    return 4;
+    const r = Math.round(mean);
+    if (r < 6) return 2;
+    if (r < 8) return 3;
+    if (r < 15) return 4;
+    return 5;
+  }
+
+  function getGgnTier(mean) {
+    const r = Math.round(mean);
+    if (r < 6) return 1;
+    if (r < 30) return 2;
+    return 3;
   }
 
   let changed = true;
@@ -490,27 +522,30 @@ function mergeSameLobeSameTierNodules(text) {
             const c2 = parseInt(c2Str, 10) || 1;
             const totalCount = c1 + c2;
 
-            const d11 = parseFloat(d11Str.replace(",", "."));
-            const d12 = parseFloat(d12Str.replace(",", "."));
-            const mean1 = m1Str ? parseFloat(m1Str.replace(",", ".")) : (d11 + d12) / 2;
+            const d11 = Math.round(parseFloat(d11Str.replace(",", ".")));
+            const d12 = Math.round(parseFloat(d12Str.replace(",", ".")));
+            const mean1 = m1Str ? Math.round(parseFloat(m1Str.replace(",", "."))) : Math.round((d11 + d12) / 2);
 
-            const d21 = parseFloat(d21Str.replace(",", "."));
-            const d22 = parseFloat(d22Str.replace(",", "."));
-            const mean2 = m2Str ? parseFloat(m2Str.replace(",", ".")) : (d21 + d22) / 2;
+            const d21 = Math.round(parseFloat(d21Str.replace(",", ".")));
+            const d22 = Math.round(parseFloat(d22Str.replace(",", ".")));
+            const mean2 = m2Str ? Math.round(parseFloat(m2Str.replace(",", "."))) : Math.round((d21 + d22) / 2);
 
             if (type === "đặc" && getSolidTier(mean1) !== getSolidTier(mean2)) {
               return match;
             }
+            if (type === "kính mờ" && getGgnTier(mean1) !== getGgnTier(mean2)) {
+              return match;
+            }
 
-            let maxDimStr = `${d11Str}×${d12Str}`;
+            let maxDimStr = `${d11}×${d12}`;
             let maxMean = mean1;
             if (mean2 > mean1) {
-              maxDimStr = `${d21Str}×${d22Str}`;
+              maxDimStr = `${d21}×${d22}`;
               maxMean = mean2;
             }
 
             const isCalc = type.includes("vôi");
-            const formattedMean = (maxMean % 1 !== 0) ? maxMean.toFixed(1) : String(maxMean);
+            const formattedMean = String(Math.round(maxMean));
             const meanPart = isCalc ? "" : ` (đường kính trung bình ${formattedMean} mm)`;
 
             changed = true;
@@ -531,14 +566,15 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
   if (!reportText) return "";
   let text = reportText.normalize("NFC");
 
-  // 1. Tự động tính và chuẩn hóa đường kính trung bình ra đúng 1 số sau dấu phẩy (.5) nếu có phần lẻ: vd 3.5 mm, 4.5 mm, 2.5 mm, 5.5 mm (hỗ trợ cả dấu phẩy 3,5 mm)
+  // 1. Tự động làm tròn trục dài/trục ngắn & đường kính trung bình đến số nguyên mm gần nhất theo chuẩn ACR Lung-RADS v2026
   text = text.replace(/(kích\s+thước(?:\s+(?:lớn\s+nhất|lớn))?\s+)(\d+(?:[.,]\d+)?)\s*[×xX*]\s*(\d+(?:[.,]\d+)?)\s*mm\s*\(\s*đường\s+kính\s+trung\s+bình\s+([0-9.,]+)\s*mm\s*\)/gi, function(match, prefix, d1Str, d2Str, oldMeanStr) {
     const d1 = parseFloat(d1Str.replace(",", "."));
     const d2 = parseFloat(d2Str.replace(",", "."));
     if (isNaN(d1) || isNaN(d2)) return match;
-    const trueMean = (d1 + d2) / 2;
-    const formattedMean = (trueMean % 1 !== 0) ? trueMean.toFixed(1) : String(trueMean);
-    return `${prefix}${d1Str}×${d2Str} mm (đường kính trung bình ${formattedMean} mm)`;
+    const r1 = Math.round(d1);
+    const r2 = Math.round(d2);
+    const trueMean = Math.round((r1 + r2) / 2);
+    return `${prefix}${r1}×${r2} mm (đường kính trung bình ${trueMean} mm)`;
   });
 
   // 1.2. Xoá "(đường kính trung bình ... mm)" ở nốt vôi hoá (quy tắc: nốt vôi hoá chỉ ghi kích thước, không ghi đường kính trung bình)
@@ -645,7 +681,7 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
       if (!kl) return false;
       const sentences = kl.split(/(?<=[.!?])\s+/);
       for (const s of sentences) {
-        if (!/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(s)) continue;
+        if (!/vôi\s*ho[áa]/i.test(s)) continue;
         if (side === "right") {
           if (/phổi\s*phải|hai\s*phổi|2\s*phổi/i.test(s)) return true;
         } else if (side === "left") {
@@ -728,12 +764,12 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
           }
 
           if (isCalc) {
-            toInject.push(`${fissureName} có 1 nốt vôi hoá${dim ? " kích thước " + dim + " mm" : ""}.`);
+            const calcDim = dim ? dim.split("×").map(s => Math.round(parseFloat(s.trim().replace(",", ".")))).join("×") : "";
+            toInject.push(`${fissureName} có 1 nốt vôi hoá${calcDim ? " kích thước " + calcDim + " mm" : ""}.`);
           } else if (dim) {
-            const parts = dim.split("×").map(s => parseFloat(s.trim().replace(",", ".")));
-            const mean = (parts[0] + parts[1]) / 2;
-            const formattedMean = (mean % 1 !== 0) ? mean.toFixed(1) : String(mean);
-            toInject.push(`${fissureName} có 1 nốt ${type} kích thước ${dim} mm (đường kính trung bình ${formattedMean} mm).`);
+            const parts = dim.split("×").map(s => Math.round(parseFloat(s.trim().replace(",", "."))));
+            const mean = Math.round((parts[0] + parts[1]) / 2);
+            toInject.push(`${fissureName} có 1 nốt ${type} kích thước ${parts[0]}×${parts[1]} mm (đường kính trung bình ${mean} mm).`);
           }
         }
       }
@@ -804,7 +840,7 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
     } else if (!rightHasVoi && leftHasVoi && /(?:vôi\s*ho[áa])[^.(]*hai\s+phổi/i.test(klBody)) {
       // Chỉ phổi trái có vôi hoá mà Kết luận ghi "hai phổi" -> Sửa thành "phổi trái"
       klBody = klBody.replace(/((?:vôi\s*ho[áa])[^.(]*?)hai\s+phổi/gi, "$1phổi trái");
-    } else if ((rightHasVoi || leftHasVoi) && !/(?:vôi\s*ho[áa]|Lung-RADS\s*1)/i.test(klBody)) {
+    } else if ((rightHasVoi || leftHasVoi) && !/vôi\s*ho[áa]/i.test(klBody)) {
       let voiKl = "";
       if (rightHasVoi && leftHasVoi) {
         voiKl = "Vài nốt vôi hoá hai phổi (Lung-RADS 1).";
@@ -882,18 +918,58 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
     if (/Lung-RADS\s+4A/i.test(klBody)) {
       const allSolid4 = [...motaPart.matchAll(/nốt\s+đặc[^.\n]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm([^.\n]*)/gi)];
       const shouldBe4B = allSolid4.some(m => {
-        const meanVal = parseFloat(m[1].replace(",", "."));
+        const meanVal = Math.round(parseFloat(m[1].replace(",", ".")));
         const tail = m[2] || "";
         if (isNaN(meanVal)) return false;
         if (/tua\s*gai/i.test(tail)) return false; // tua gai là 4X
-        if (meanVal >= 15.0) return true;
-        if (meanVal >= 13.0 && (/co\s+kéo\s+màng\s+phổi|th[uù][yỳ]\s+múi/i.test(tail) || /lobulated|pleural\s+indentation/i.test(rawText || ""))) return true;
+        if (meanVal >= 15) return true;
+        if (meanVal >= 13 && (/co\s+kéo\s+màng\s+phổi|th[uù][yỳ]\s+múi/i.test(tail) || /lobulated|pleural\s+indentation/i.test(rawText || ""))) return true;
         return false;
       });
       if (shouldBe4B) {
         klBody = klBody.replace(/Lung-RADS\s+4A/gi, "Lung-RADS 4B");
       }
     }
+
+    // Rule C (ACR Lung-RADS v2026): Nốt kính mờ thuần tuý (pGGN) có đường kính trung bình < 6 mm (< 6mm -> <= 5mm)
+    // Nếu Kết luận xếp nhầm vào (Lung-RADS 2) và không đi kèm nốt đặc/bán đặc trong cùng vế -> Hạ về (Lung-RADS 1)!
+    klBody = klBody.replace(/([^.()]*?(?<![\p{L}\p{N}])nốt\s+kính\s+mờ(?![\p{L}\p{N}])[^.()]*?)\(\s*Lung-RADS\s+2\s*\)/giu, function(match, clause) {
+      if (/(?<![\p{L}\p{N}])(?:nốt\s+đặc|bán\s+đặc|đặc\s+và)(?![\p{L}\p{N}])/iu.test(clause)) return match;
+      let targetLines = [];
+      if (/phổi\s+phải/i.test(clause) && !/phổi\s+trái|hai\s+phổi/i.test(clause)) {
+        targetLines = [rightLine];
+      } else if (/phổi\s+trái/i.test(clause) && !/phổi\s+phải|hai\s+phổi/i.test(clause)) {
+        targetLines = [leftLine];
+      } else {
+        targetLines = [rightLine, leftLine];
+      }
+      const lobeM = clause.match(/th[uù][yỳ]\s+(trên|giữa|dưới)/i);
+      const targetLobe = lobeM ? lobeM[1].toLowerCase() : null;
+
+      let hasGgnGe6 = false;
+      let foundAnyGgn = false;
+      for (const tLine of targetLines) {
+        if (!tLine) continue;
+        const sentences = tLine.split(/(?<=\.)\s+/);
+        for (const sent of sentences) {
+          if (targetLobe && !new RegExp("th[uù][yỳ]\\s+" + targetLobe, "i").test(sent)) continue;
+          const ggnMatches = [...sent.matchAll(/nốt\s+kính\s+mờ[^.;]*?đường\s+kính\s+trung\s+bình\s+([0-9]+(?:[.,][0-9]+)?)\s*mm/gi)];
+          for (const gm of ggnMatches) {
+            const meanVal = Math.round(parseFloat(gm[1].replace(",", ".")));
+            if (!isNaN(meanVal)) {
+              foundAnyGgn = true;
+              if (meanVal >= 6) {
+                hasGgnGe6 = true;
+              }
+            }
+          }
+        }
+      }
+      if (foundAnyGgn && !hasGgnGe6) {
+        return clause + "(Lung-RADS 1)";
+      }
+      return match;
+    });
 
     // C. CHỐNG LỖI ĐẢO BÊN / GHI "HAI PHỔI" KHI 1 BÊN PHỔI BÌNH THƯỜNG (Ca fb_20261026_045433):
     const rightNormal = /trường\s+phổi\s+sáng\s+đều|không\s+thấy\s+tổn\s+thương\s+dạng\s+nốt/i.test(rightLine) && !/\bnốt\s+(?:đặc|kính\s+mờ|bán\s+đặc|vôi\s+ho[áa])/i.test(rightLine);
@@ -920,7 +996,7 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
     text = motaPart.trim() + "\nKết luận:\n" + klBody.trim();
   }
 
-  // 4. Chuẩn hoá câu Kết luận theo Lung-RADS v2022
+  // 4. Chuẩn hoá câu Kết luận theo Lung-RADS v2026
   text = text.replace(/((?:Kết\s*luận\s*:?\s*))([\s\S]*)/i, function(_, label, klBody) {
     const cleanKL = sanitizeLungRADSConclusion(klBody);
     return label.trim() + "\n" + cleanKL;
