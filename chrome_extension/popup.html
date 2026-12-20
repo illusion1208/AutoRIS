@@ -129,7 +129,7 @@
 <body>
   <div class="header">
     <div class="title-box">
-      <span class="logo-icon">📱</span>
+      <span class="logo-icon">🫁</span>
       <h1>AutoRIS</h1>
     </div>
     <span id="server-status-badge" class="status-badge">Đang kết nối...</span>
@@ -140,7 +140,7 @@
   <div class="toggle-row">
     <div>
       <div class="toggle-label">Tự động điền tức thì</div>
-      <div class="toggle-desc">Điền ngay khi đọc xong trên điện thoại</div>
+      <div class="toggle-desc">Tự động điền kết quả Lung-RADS sang RIS khi bấm F9 trên PACS</div>
     </div>
     <label class="switch">
       <input type="checkbox" id="auto-apply">
@@ -150,19 +150,8 @@
 
   <div class="toggle-row">
     <div>
-      <div class="toggle-label">Phân bổ giải phẫu & Kết luận</div>
-      <div class="toggle-desc">Sửa đúng cơ quan, tự sinh kết luận y khoa</div>
-    </div>
-    <label class="switch">
-      <input type="checkbox" id="smart-synthesize">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="toggle-row">
-    <div>
       <div class="toggle-label">Thanh điều khiển nổi (Floating Bar)</div>
-      <div class="toggle-desc">Hiện xem trước kết quả và nút Hoàn tác trên RIS</div>
+      <div class="toggle-desc">Hiện xem trước Lung-RADS, nút Điền lại (F8), Hoàn tác & Báo lỗi trên RIS</div>
     </div>
     <label class="switch">
       <input type="checkbox" id="show-floating-bar">
@@ -246,8 +235,8 @@
     </div>
   </div>
 
-  <div class="footer-info">
-    AutoRIS Voice Dictation & Multi-Modality Secretary v2.0.7 • Bệnh viện ĐH Y Hà Nội
+  <div class="footer-info" id="ext-footer-info">
+    AutoRIS PACS Lung-RADS v2026 • Bệnh viện ĐH Y Hà Nội
   </div>
 
   <script src="defaults.js"></script>

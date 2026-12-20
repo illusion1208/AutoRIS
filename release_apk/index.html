@@ -247,26 +247,19 @@
 <body>
     <div class="card">
         <div class="badge">
-            <span class="badge-dot"></span> Hệ thống Nhận diện Y khoa 100% On-Device
+            <span class="badge-dot"></span> Hệ thống PACS Lung-RADS v2026 & Tự động điền RIS
         </div>
-        <h1>Auto<span>RIS</span> Dictation</h1>
+        <h1>Auto<span>RIS</span> Lung-RADS</h1>
         <p class="subtitle">
-            Hệ thống nhận diện giọng nói chuyên sâu cho bác sĩ CĐHA: Đọc qua điện thoại, tự động phân tích giải phẫu và điền kết quả vào RIS bệnh viện.
+            Tiện ích chuyên sâu cho bác sĩ CĐHA: Dịch & chuẩn hoá báo cáo CLVT ngực theo chuẩn ACR Lung-RADS v2026 từ PACS và tự động điền sang hệ thống RIS.
         </p>
 
         <div class="actions-group">
-            <a href="/autoris-extension-v2.2.0.zip" class="btn-extension" download="autoris-extension-v2.2.0.zip">
+            <a href="/autoris-extension-v2.3.0.zip" class="btn-extension" download="autoris-extension-v2.3.0.zip">
                 <div class="btn-main-title">
-                    <span>🧩</span> TẢI CHROME EXTENSION <span class="version-tag">v2.2.0 MỚI</span>
+                    <span>🧩</span> TẢI CHROME EXTENSION <span class="version-tag">v2.3.0 MỚI</span>
                 </div>
-                <div class="btn-file-subtext">File: autoris-extension-v2.2.0.zip • 101 KB • 18/12/2026</div>
-            </a>
-
-            <a href="/ViASRBenchmark_S24Ultra.apk" class="btn-apk" download="ViASRBenchmark_S24Ultra.apk">
-                <div class="btn-main-title">
-                    <span>📱</span> TẢI APP DI ĐỘNG CHO ANDROID <span class="version-tag" style="background:#0284c7;color:#fff;">v1.0.6 (b7)</span>
-                </div>
-                <div class="btn-file-subtext">File: ViASRBenchmark_S24Ultra.apk • 97 MB • Tối ưu S24U/Ace5</div>
+                <div class="btn-file-subtext">File: autoris-extension-v2.3.0.zip • 92 KB • 20/12/2026</div>
             </a>
 
             <a href="/dashboard" class="btn-dashboard">
@@ -276,10 +269,11 @@
 
         <div class="changelog-box">
             <div class="changelog-title">
-                <span>✨ ĐIỂM MỚI BẢN EXTENSION v2.2.0 (18/12/2026)</span>
-                <span style="font-size:10.5px;color:#94a3b8;font-weight:400;">ACR Lung-RADS v2026 • Fast-Fallback Gemini 4 Hydrogen</span>
+                <span>✨ ĐIỂM MỚI BẢN EXTENSION v2.3.0 (20/12/2026)</span>
+                <span style="font-size:10.5px;color:#94a3b8;font-weight:400;">Tinh gọn PACS Lung-RADS v2026 • Gỡ bỏ đọc điện thoại</span>
             </div>
             <ul class="changelog-items">
+                <li><b>Tinh gọn Extension (v2.3.0):</b> Gỡ bỏ hoàn toàn chức năng đọc giọng nói từ điện thoại và polling 800ms tới <code>/api/dictation/latest</code>; tối ưu nhẹ & tập trung 100% cho dịch PACS Lung-RADS v2026 sang RIS.</li>
                 <li><b>Nâng cấp Chuẩn ACR Lung-RADS v2026 (v2.2.0):</b> Làm tròn trục và đường kính trung bình đến số nguyên mm gần nhất; nốt kính mờ thuần tuý &lt; 6 mm và nốt đặc tiếp giáp màng phổi/rãnh liên thuỳ &lt; 10 mm (không co kéo) xếp <b>Lung-RADS 1</b>; ngưỡng tăng trưởng mới <b>&ge; 2 mm/12 tháng</b>; cập nhật phân loại nang phổi không điển hình và nốt đường thở.</li>
                 <li><b>Chống Timeout 35s & Fast-Fallback (v2.1.2):</b> Fail-fast sau 12s nếu <code>gemini-4-hydrogen</code> phản hồi chậm để chuyển tức thì sang fallback <code>gemini-3.5-flash-lite</code>, đồng bộ cửa sổ timeout tổng 45s/50s.</li>
                 <li><b>Nâng cấp Model AI Mặc định (v2.1.1):</b> Cập nhật <code>gemini-4-hydrogen</code> làm model mặc định trên 9Router, VPS Proxy và Google Gemini Direct; tự động fallback sang <code>gemini-3.5-flash-lite</code> khi cần.</li>
@@ -299,13 +293,12 @@
                 <li>Mở trình duyệt Google Chrome, truy cập: <code>chrome://extensions</code></li>
                 <li>Bật công tắc <b>Developer mode (Chế độ nhà phát triển)</b> ở góc trên bên phải.</li>
                 <li>Bấm nút <b>Load unpacked (Tải tiện ích đã giải nén)</b> và chọn thư mục vừa giải nén.</li>
-                <li>Mở trang đọc RIS, bắt đầu đọc trên điện thoại để tự động điền!</li>
+                <li>Mở trang PACS nhấn <b>F9</b> để dịch Lung-RADS v2026 và tự động điền sang trang RIS (<b>F8</b> điền lại, <b>Ctrl+Shift+S</b> báo lỗi ca sửa).</li>
             </ol>
         </div>
 
         <div class="footer-specs">
             <div>• <b>Đồng bộ luật lâm sàng:</b> Tự động nhận luật mới từ VPS (OTA) trong 1 giây.</div>
-            <div>• <b>Thiết bị hỗ trợ:</b> OnePlus Ace 5 / Samsung S24 Ultra (Snapdragon 8 Gen 3).</div>
             <div>• <b>Phòng đọc:</b> Bệnh viện Đại học Y Hà Nội & Hệ thống PACS/RIS nội bộ.</div>
         </div>
     </div>

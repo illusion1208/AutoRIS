@@ -1,4 +1,4 @@
-// content.js - Tích hợp AutoRIS Dictation (Điện thoại) & PACS Lung-RADS Translator (F9)
+// content.js - PACS Lung-RADS v2026 Translator (F9) & RIS Auto-Fill
 (() => {
   "use strict";
 
@@ -8,8 +8,6 @@
   const MODAL_ID = "pacs-settings-modal";
   const TOAST_ID = "autoris-translate-toast";
 
-  let lastDictationText = "";
-  let lastSynthesizedData = null;
   let lastInputText = "";
   let lastSynthesizedReport = "";
   let lastAppliedReportTime = 0;
@@ -381,245 +379,6 @@
   // =========================================================================
 
   /**
-   * Thay thế phẫu thuật cho ca đọc điện thoại (Ổ bụng, Toàn thân, Tiêu hóa, Tiết niệu)
-   * CHỈ sửa đúng dòng cơ quan bị tổn thương và KẾT LUẬN. Mọi dòng khác giữ nguyên 100%.
-   */
-  function applySurgicalDictationToRISEditor(editorEl, synthResult) {
-    if (!editorEl || !synthResult) return false;
-
-    const isCE = editorEl.isContentEditable || editorEl.getAttribute("contenteditable") === "true";
-    const isInput = editorEl.tagName === "TEXTAREA" || editorEl.tagName === "INPUT";
-
-    // Xử lý lệnh xóa trắng / xóa toàn bộ văn bản
-    if (synthResult.action === "clear_all") {
-      if (isCE) {
-        const footerRegex = /(?:<table\b|<h1\b|(?:<p\b[^>]*>)?\s*(?:<strong>|<b>)?\s*(?:Người\s*ký|Kỹ\s*thuật\s*viên|Bác\s*sĩ\s*đọc|Chữ\s*ký|Alt\s*\+\s*1|Alt\s*\+\s*2))/i;
-        const footerMatch = editorEl.innerHTML.normalize("NFC").match(footerRegex);
-        const footerHTML = footerMatch ? editorEl.innerHTML.normalize("NFC").slice(footerMatch.index) : "";
-        editorEl.innerHTML = footerHTML ? "<p><br></p>" + footerHTML : "<p><br></p>";
-      } else {
-        const footerRegex = /(?:^|\n)\s*(?:Người\s*ký|Kỹ\s*thuật\s*viên|Bác\s*sĩ\s*đọc|Chữ\s*ký|Alt\s*\+\s*1|Alt\s*\+\s*2)[^\n]*/i;
-        const text = (editorEl.value || "").normalize("NFC");
-        const footerMatch = text.match(footerRegex);
-        const footerText = footerMatch ? text.slice(footerMatch.index) : "";
-        editorEl.value = footerText ? "\n\n" + footerText.trim() : "";
-      }
-      triggerInputEvents(editorEl);
-      highlightElement(editorEl);
-      return true;
-    }
-
-    const organFindings = synthResult.organs || [];
-    // Hỗ trợ trường hợp cũ nếu synthResult chỉ trả về affected_organ đơn lẻ
-    if (organFindings.length === 0 && synthResult.affected_organ) {
-      organFindings.push({
-        organ: synthResult.affected_organ,
-        findingText: synthResult.updated_organ_line || "",
-        label: synthResult.affected_organ,
-        lesionType: "tổn thương"
-      });
-    }
-
-    const conclusion = synthResult.ketluan || "";
-    let modified = false;
-
-    if (isCE) {
-      let html = editorEl.innerHTML.normalize("NFC");
-
-      // 1. Tách Header/Body vs Footer (Bảng chữ ký, table, script, Người ký Alt+1...)
-      const footerRegex = /(?:<table\b|<h1\b|(?:<p\b[^>]*>)?\s*(?:<strong>|<b>)?\s*(?:Người\s*ký|Kỹ\s*thuật\s*viên|Bác\s*sĩ\s*đọc|Chữ\s*ký|Alt\s*\+\s*1|Alt\s*\+\s*2))/i;
-      const footerMatch = html.match(footerRegex);
-      let bodyHTML = html;
-      let footerHTML = "";
-      if (footerMatch) {
-        bodyHTML = html.slice(0, footerMatch.index);
-        footerHTML = html.slice(footerMatch.index);
-      }
-
-      // 2. Thay thế phẫu thuật từng cơ quan trong bodyHTML
-      for (const item of organFindings) {
-        let organLineRegex = null;
-        let newClause = "";
-
-        if (item.organ === "than_phai") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Thận\s*phải|Thận\s*phải)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "than_trai") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Thận\s*trái|Thận\s*trái)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "than_hai_ben") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Hai\s*thận|Hai\s*thận)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "gan") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Gan|Nhu\s*mô\s*gan)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          let cleanFinding = item.findingText.replace(/^[.,;: ]+/, "").trim();
-          cleanFinding = cleanFinding.replace(/\b(nang|sỏi)\s+(nang|sỏi)\s+(lớn|nhỏ)\b/i, "$1, $2 $3");
-          cleanFinding = cleanFinding.replace(/\bHạ\s+phân\s+thùy\b/g, "hạ phân thùy");
-          if (/^(?:trái|phải)\b/i.test(cleanFinding)) {
-            newClause = `gan ${cleanFinding}`;
-          } else if (/^(?:hạ\s*phân\s*thùy|hpt|thùy|nhu\s*mô)/i.test(cleanFinding)) {
-            newClause = cleanFinding.replace(/^nhu\s*mô\s*/i, "");
-          } else if (!cleanFinding.startsWith("nhu mô")) {
-            newClause = cleanFinding.startsWith("có") ? cleanFinding : `có ${cleanFinding}`;
-          } else {
-            newClause = cleanFinding;
-          }
-        } else if (item.organ === "da_day") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*Dạ\s*dày\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        } else if (item.organ === "tui_mat") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Túi\s*mật|Túi\s*mật)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "tuy") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Tụy|Tụy|Nhu\s*mô\s*tụy)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "lach") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Lách|Lách|Nhu\s*mô\s*lách)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "bang_quang") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Bàng\s*quang|Bàng\s*quang)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "tuyen_tien_liet") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Tuyến\s*tiền\s*liệt|Tiền\s*liệt\s*tuyến)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = `có ${item.findingText}`.replace(/^có\s+có\s*/i, "có ");
-        } else if (item.organ === "tu_cung") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Tử\s*cung|Phần\s*phụ|Buồng\s*trứng)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        } else if (item.organ === "ruot_thua") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Ruột\s*thừa|Hố\s*chậu\s*phải)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        } else if (item.organ === "dich") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Dịch\s*(?:ổ\s*bụng|tự\s*do|màng\s*phổi))\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        } else if (item.organ === "hach") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Hạch|Hạch)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        } else if (item.organ === "phoi_phai") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Phổi\s*phải|Phổi\s*phải)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        } else if (item.organ === "phoi_trai") {
-          organLineRegex = /((?:<p\b[^>]*>)?\s*(?:--|—|-)?\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*(?:Phổi\s*trái|Phổi\s*trái)\b\s*(?:<(?:\/)?(?:strong|b|span)[^>]*>)*\s*:?\s*)([\s\S]*?)(?=<\/p>|<br\s*\/?>|\n|$)/i;
-          newClause = item.findingText;
-        }
-
-        if (organLineRegex && organLineRegex.test(bodyHTML)) {
-          bodyHTML = bodyHTML.replace(organLineRegex, (fullMatch, prefix, content) => {
-            let updatedContent = content;
-            if (item.organ === "tui_mat") {
-              const normalGbRegex = /(không\s*thấy\s*sỏi[^.]*|không\s*sỏi[^.]*|bình\s*thường[^.]*)(\.?)/i;
-              if (normalGbRegex.test(content)) {
-                updatedContent = content.replace(normalGbRegex, `${newClause}$2`);
-              } else {
-                updatedContent = `${content.replace(/[.,\s]+$/, "")}, ${newClause}.`;
-              }
-            } else if (item.organ === "gan") {
-              const normalParenchymaRegex = /(Nhu\s*mô\s*(?:đồng\s*nhất[,\s]*)?)(?:không\s*thấy\s*(?:khối|tổn\s*thương)[^.]*|đều[,\s]*không\s*thấy\s*(?:khối|tổn\s*thương)[^.]*|không\s*thấy\s*khối[^.]*|bình\s*thường[^.]*)(\.?)/i;
-              if (normalParenchymaRegex.test(content)) {
-                updatedContent = content.replace(normalParenchymaRegex, (match, p1, p2) => {
-                  const isLower = p1.trim().startsWith("nhu");
-                  const pfx = isLower ? "nhu mô " : "Nhu mô ";
-                  return `${pfx}${newClause}${p2}`;
-                });
-              } else if (content.includes("không to") || content.includes("hình thái, kích thước bình thường")) {
-                updatedContent = content.replace(/Nhu\s*mô[^.]*\.?/i, `Nhu mô ${newClause}.`);
-              } else {
-                updatedContent = `${content.trim()} Nhu mô ${newClause}.`;
-              }
-            } else if (item.organ === "phoi_phai" || item.organ === "phoi_trai") {
-              const normalLungRegex = /(?:trường\s*phổi\s*(?:sáng\s*đều[,\s]*)?)(?:không\s*thấy\s*(?:khối|tổn\s*thương)[^.]*|đều[,\s]*không\s*thấy\s*(?:khối|tổn\s*thương)[^.]*)(\.?)/i;
-              let cleanFinding = newClause.trim().replace(/[.,\s]+$/, "");
-              if (normalLungRegex.test(content)) {
-                updatedContent = content.replace(normalLungRegex, `${cleanFinding}.`);
-              } else if (/dày\s+tổ\s+chức\s+kẽ|giãn\s+phế\s+quản/i.test(content)) {
-                const suffixMatch = content.match(/(?:không\s*thấy\s*dày\s*tổ\s*chức\s*kẽ[^\n<]*)/i);
-                const suffix = suffixMatch ? suffixMatch[0] : "Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.";
-                updatedContent = `${cleanFinding}. ${suffix}`;
-              } else {
-                updatedContent = `${cleanFinding}. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.`;
-              }
-            } else {
-              updatedContent = `${newClause}.`;
-            }
-            return `${prefix}${updatedContent}`;
-          });
-          modified = true;
-        } else {
-          // Nếu mẫu chưa có cơ quan này, chèn dòng mới ngay trước KẾT LUẬN để tránh mất thông tin
-          const klMatch = bodyHTML.match(/((?:<p\b[^>]*>)?\s*(?:<strong>|<b>)?\s*(?:--|—|-)?\s*KẾT\s*LUẬN)/i);
-          const organInsertHtml = `<p>-- <strong>${escapeHTML(item.label)}:</strong> ${escapeHTML(item.findingText || newClause)}</p>\n`;
-          if (klMatch && klMatch.index !== undefined) {
-            bodyHTML = bodyHTML.slice(0, klMatch.index) + organInsertHtml + bodyHTML.slice(klMatch.index);
-            modified = true;
-          } else {
-            bodyHTML += `\n${organInsertHtml}`;
-            modified = true;
-          }
-        }
-      }
-
-      // 3. Thay thế phẫu thuật duy nhất phần KẾT LUẬN (Bắt đầu bằng "Hình ảnh", không lặp)
-      if (conclusion) {
-        const klRegex = /((?:<p\b[^>]*>)?\s*(?:<strong>|<b>)?\s*(?:--|—|-)?\s*KẾT\s*LUẬN\s*(?:<\/strong>|<\/b>)?\s*:\s*(?:<\/strong>|<\/b>)?\s*(?:<\/p>)?\s*(?:<br\s*\/?>|\s*|\n)*)[\s\S]*/i;
-        if (klRegex.test(bodyHTML)) {
-          bodyHTML = bodyHTML.replace(klRegex, (_, p1) => {
-            const cleanP1 = p1.replace(/(?:<br\s*\/?>|\s)+$/i, "");
-            return `${cleanP1}\n<p>${escapeHTML(conclusion)}</p>\n`;
-          });
-          modified = true;
-        } else {
-          bodyHTML += `\n<p><strong>KẾT LUẬN:</strong></p>\n<p>${escapeHTML(conclusion)}</p>\n`;
-          modified = true;
-        }
-      }
-
-      if (modified) {
-        editorEl.innerHTML = (bodyHTML.trim() + "\n" + footerHTML).trim();
-      }
-    } else if (isInput) {
-      let text = (editorEl.value || "").normalize("NFC");
-
-      // 1. Tách Header/Body vs Footer
-      const footerRegex = /(?:^|\n)\s*(?:Người\s*ký|Kỹ\s*thuật\s*viên|Bác\s*sĩ\s*đọc|Chữ\s*ký|Alt\s*\+\s*1|Alt\s*\+\s*2)[^\n]*/i;
-      const footerMatch = text.match(footerRegex);
-      let bodyText = text;
-      let footerText = "";
-      if (footerMatch) {
-        bodyText = text.slice(0, footerMatch.index);
-        footerText = text.slice(footerMatch.index);
-      }
-
-      // 2. Sửa từng cơ quan trong bodyText
-      if (synthResult.mota) {
-        bodyText = synthResult.mota;
-        modified = true;
-      }
-
-      // 3. Sửa Kết luận
-      if (conclusion) {
-        const klExp = /((?:^|\n)\s*(?:--|—|-)?\s*KẾT\s*LUẬN\s*:\s*\n?)[\s\S]*/i;
-        if (klExp.test(bodyText)) {
-          bodyText = bodyText.replace(klExp, `$1${conclusion}\n`);
-          modified = true;
-        } else {
-          bodyText += `\n\nKẾT LUẬN:\n${conclusion}\n`;
-          modified = true;
-        }
-      }
-
-      if (modified) {
-        editorEl.value = (bodyText.trim() + (footerText ? "\n\n" + footerText.trim() : "")).trim();
-      }
-    }
-
-    if (modified) {
-      triggerInputEvents(editorEl);
-      highlightElement(editorEl);
-      return true;
-    }
-    return false;
-  }
-
-  /**
    * Thay thế phẫu thuật cho ca ngực CT Lung-RADS v2026 (Từ PACS sang RIS)
    * CHỈ sửa: Phổi phải, Phổi trái và Kết luận. Mọi cơ quan khác giữ nguyên.
    */
@@ -781,229 +540,6 @@
     return false;
   }
 
-  /**
-   * Gọi Thư ký AI trên VPS (Qwen LLM Docker) cho các câu lệnh phức tạp
-   */
-  async function callVPSSecretaryAI(currentMota, currentKetluan, commandText) {
-    let serverUrl = DEFAULT_CONFIG.serverUrl;
-    try {
-      if (isExtensionValid()) {
-        const stored = await chrome.storage.local.get([STORAGE_KEYS.SERVER_URL]);
-        if (stored[STORAGE_KEYS.SERVER_URL]) {
-          serverUrl = stored[STORAGE_KEYS.SERVER_URL];
-        }
-      }
-    } catch (e) {}
-
-    serverUrl = serverUrl.replace(/\/+$/, "");
-    const res = await fetch(`${serverUrl}/api/secretary/edit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        current_mota: currentMota,
-        current_ketluan: currentKetluan,
-        command: commandText
-      })
-    });
-
-    if (!res.ok) {
-      throw new Error(`Máy chủ báo lỗi HTTP ${res.status}`);
-    }
-    const data = await res.json();
-    if (data.status === "error") {
-      throw new Error(data.message || "Lỗi xử lý từ máy chủ AI");
-    }
-    return {
-      mota: data.mota,
-      ketluan: data.ketluan,
-      summary: data.summary || "Đã áp dụng chỉnh sửa từ Thư ký Y khoa AI",
-      isSecretary: true
-    };
-  }
-
-  // =========================================================================
-  // 4. TIẾN TRÌNH XỬ LÝ LỜI ĐỌC ĐIỆN THOẠI TRÊN TRANG RIS
-  // =========================================================================
-  // Hàng đợi tuần tự (FIFO Mutex Lock) chống race condition khi nhận luồng đọc dồn dập
-  let dictationProcessingQueue = Promise.resolve();
-
-  function enqueueDictation(dictationText) {
-    const runTask = () => processAndApplyDictation(dictationText);
-    const chained = dictationProcessingQueue.then(runTask, runTask);
-    dictationProcessingQueue = chained.catch((err) => {
-      console.error("[AutoRIS Content] Lỗi trong hàng đợi xử lý lời đọc:", err);
-    });
-    return chained;
-  }
-
-  async function processAndApplyDictation(dictationText) {
-    if (!isExtensionValid()) {
-      console.warn("[AutoRIS] Tiện ích đã cập nhật/tải lại. Vui lòng bấm F5 lại trang RIS!");
-      showToast("⚠️ Tiện ích vừa tải lại. Vui lòng bấm F5 lại trang RIS!", true);
-      return false;
-    }
-    if (!dictationText || !dictationText.trim()) return false;
-    if (!isTabSelectedForFilling()) {
-      console.log("[AutoRIS Content] Bỏ qua điền vì tab này chưa được tick chọn '🎯 Điền tab này'.");
-      return false;
-    }
-    const rawClean = await SynthesizerBridge.cleanFillerWords(dictationText);
-    if (!rawClean) return false;
-    const cleanDictation = rawClean;
-    lastDictationText = cleanDictation;
-
-    updateFloatingPreview(cleanDictation, null, "Đang xử lý...");
-
-    let storedConfig = {};
-    try {
-      if (isExtensionValid()) {
-        storedConfig = await chrome.storage.local.get([
-          STORAGE_KEYS.AUTO_APPLY,
-          STORAGE_KEYS.SMART_SYNTHESIZE,
-          STORAGE_KEYS.AUTO_COPY,
-          STORAGE_KEYS.PLAY_CHIME
-        ]);
-      }
-    } catch (e) {
-      storedConfig = {};
-    }
-    const useSmartSynthesize = storedConfig[STORAGE_KEYS.SMART_SYNTHESIZE] !== false;
-
-    const sep = findSeparateFields();
-    const editor = findRISEditor();
-
-    if (!sep && !editor) {
-      showToast("⚠️ Không tìm thấy khung soạn thảo RIS! Hãy nhấp chuột vào ô cần điền.", true);
-      return false;
-    }
-
-    let currentMota = "";
-    let currentKetluan = "";
-
-    if (sep && (sep.motaEl || sep.ketluanEl)) {
-      currentMota = sep.motaEl ? getElementText(sep.motaEl) : "";
-      currentKetluan = sep.ketluanEl ? getElementText(sep.ketluanEl) : "";
-    } else if (editor) {
-      const fullText = getElementText(editor);
-      const parsed = await SynthesizerBridge.parseEditorSections(fullText);
-      currentMota = parsed.mota;
-      currentKetluan = parsed.ketluan;
-    }
-
-    let synthesizedResult = null;
-    const initialStudyFingerprint = getRISStudyFingerprint();
-
-    // KIỂM TRA LỆNH THƯ KÝ Y KHOA (TIER 1 & TIER 2)
-    const isSecretary = await SynthesizerBridge.isSecretaryCommand(cleanDictation);
-    if (isSecretary) {
-      updateFloatingPreview(cleanDictation, null, "Thư ký y khoa đang xử lý lệnh...");
-      const localCmd = await SynthesizerBridge.executeSecretaryCommand(currentMota, currentKetluan, cleanDictation);
-      if (localCmd.handled) {
-        if (localCmd.action === "undo") {
-          handleUndo();
-          return true;
-        }
-        synthesizedResult = {
-          mota: localCmd.mota,
-          ketluan: localCmd.ketluan,
-          summary: localCmd.summary,
-          isSecretary: true
-        };
-      } else {
-        // Lệnh phức tạp -> Gửi lên VPS AI Secretary
-        try {
-          updateFloatingPreview(cleanDictation, null, "Thư ký AI (VPS) đang xử lý...");
-          synthesizedResult = await callVPSSecretaryAI(currentMota, currentKetluan, cleanDictation);
-        } catch (err) {
-          console.warn("[AutoRIS Content] VPS Secretary error:", err);
-          showToast(`⚠️ Lỗi Thư ký AI: ${err.message}`, true);
-          return false;
-        }
-      }
-    } else {
-      // Phân bổ giải phẫu bệnh học thông thường
-      try {
-        synthesizedResult = await SynthesizerBridge.synthesize(
-          currentMota,
-          currentKetluan,
-          cleanDictation,
-          useSmartSynthesize
-        );
-      } catch (err) {
-        console.error("[AutoRIS Content] Synthesizer error:", err);
-        synthesizedResult = await SynthesizerBridge.localDeterministicFallback(currentMota, currentKetluan, cleanDictation);
-      }
-    }
-
-    lastSynthesizedData = synthesizedResult;
-
-    // Chống nhiễm chéo ca bệnh (Cross-Study Contamination Guard)
-    const currentStudyFingerprint = getRISStudyFingerprint();
-    if (!isStudyMatching(initialStudyFingerprint, currentStudyFingerprint)) {
-      console.warn("[AutoRIS Cross-Study Guard] Ca bệnh trên RIS đã thay đổi!", { initialStudyFingerprint, currentStudyFingerprint });
-      showToast("⚠️ Ca bệnh trên màn hình đã chuyển sang ca khác trong lúc AI đang xử lý! Đã hủy tự động điền để chống ghi nhầm ca.", true);
-      updateFloatingPreview(cleanDictation, null, "⚠️ Đã hủy điền do ca bệnh bị đổi (chống nhiễm chéo)");
-      return false;
-    }
-
-    // Tự động nhận diện Modality & Vùng giải phẫu (Tri-Source Detector)
-    const serviceTitle = extractRISServiceTitle();
-    const detected = (typeof ModalityDetector !== "undefined" && ModalityDetector.detect)
-      ? ModalityDetector.detect(serviceTitle, `${currentMota} ${currentKetluan}`, cleanDictation)
-      : { modality: "US", region: "ABDOMEN" };
-
-    // KIỂM ĐỊNH AN TOÀN LÂM SÀNG TRƯỚC KHI ĐIỀN (CLINICAL SAFETY GUARD 2.0)
-    const safetyCheck = (typeof ClinicalSafetyGuard !== "undefined")
-      ? ClinicalSafetyGuard.verifyClinicalSafety(cleanDictation, synthesizedResult.mota, synthesizedResult.ketluan, currentMota, currentKetluan, detected.modality)
-      : { safe: true };
-
-    if (!safetyCheck.safe && (safetyCheck.riskLevel === "CRITICAL" || safetyCheck.riskLevel === "HIGH")) {
-      console.warn("[AutoRIS Safety] Phát hiện bất thường lâm sàng:", safetyCheck.summary);
-      if (storedConfig[STORAGE_KEYS.PLAY_CHIME] !== false) {
-        playWarningChimeSound();
-      }
-      showAmberWarningBanner(cleanDictation, synthesizedResult, safetyCheck, currentMota, currentKetluan, editor, sep);
-      updateFloatingPreview(cleanDictation, synthesizedResult, `⚠️ ${safetyCheck.anomalies[0].message}`);
-      showToast(`⚠️ Cảnh báo lâm sàng: ${safetyCheck.anomalies[0].message}`, true);
-      return false; // DỪNG LẠI - TUYỆT ĐỐI KHÔNG TỰ Ý SỬA DỮ LIỆU!
-    }
-
-    // Hiển thị Command Pill nếu là lệnh Thư ký
-    if (synthesizedResult.isSecretary) {
-      showCommandPill(synthesizedResult.summary);
-    }
-
-    let applied = false;
-    const isAutoApplyEnabled = storedConfig[STORAGE_KEYS.AUTO_APPLY] !== false;
-
-    if (!isAutoApplyEnabled && !synthesizedResult.isSecretary) {
-      // Auto Apply bị tắt: Không tự ý điền vào RIS, chỉ cập nhật lên Floating Bar
-      applied = false;
-      lastSynthesizedReport = `${synthesizedResult.mota || ""}\n\nKẾT LUẬN:\n${synthesizedResult.ketluan || ""}`.trim();
-      updateFloatingPreview(cleanDictation, synthesizedResult, "Auto Apply đang TẮT. Bấm F8 hoặc '✍️ Điền lại' để chèn!");
-      showToast("ℹ️ Auto Apply đang tắt. Bấm F8 để điền vào RIS!");
-    } else {
-      applied = executeDirectApply(synthesizedResult, editor, sep);
-    }
-
-    if (storedConfig[STORAGE_KEYS.AUTO_COPY] !== false) {
-      copyToClipboard(`${synthesizedResult.mota || ""}\n\nKẾT LUẬN:\n${synthesizedResult.ketluan || ""}`);
-    }
-
-    const timeStr = new Date().toLocaleTimeString();
-    if (applied) {
-      if (storedConfig[STORAGE_KEYS.PLAY_CHIME] !== false) {
-        playChimeSound();
-      }
-      updateFloatingPreview(cleanDictation, synthesizedResult);
-      showToast(`✅ AutoRIS (${timeStr}): ${synthesizedResult.summary || "Đã phân bổ mô tả & kết luận vào RIS!"}`);
-    } else {
-      updateFloatingPreview(cleanDictation, synthesizedResult, `⚠️ Không tìm thấy ô nhập RIS (Đã tự động copy Ctrl+V)`);
-      showToast(`⚠️ AutoRIS: Không tìm thấy ô nhập RIS hoặc mẫu không khớp! (Đã copy sẵn Ctrl+V)`, true);
-    }
-    return applied;
-  }
-
   // Helper trích xuất tiêu đề chỉ định y khoa từ DOM RIS
   function extractRISServiceTitle() {
     try {
@@ -1079,173 +615,10 @@
     return true;
   }
 
-  // Helper thực thi ghi kết quả vào Editor hoặc các ô riêng biệt
-  function executeDirectApply(synthesizedResult, editor, sep) {
-    if (!synthesizedResult) return false;
-    let applied = false;
-    if (editor) {
-      saveUndoSnapshot(null, null, editor);
-      applied = applySurgicalDictationToRISEditor(editor, synthesizedResult);
-      if (applied && undoStack.length > 0) {
-        undoStack[undoStack.length - 1].appliedVal = editor.isContentEditable ? editor.innerHTML : editor.value;
-      }
-    } else if (sep) {
-      saveUndoSnapshot(sep.motaEl, sep.ketluanEl, null);
-      if (sep.motaEl && typeof synthesizedResult.mota === "string") {
-        sep.motaEl.value = synthesizedResult.mota;
-        triggerInputEvents(sep.motaEl);
-        applied = true;
-      }
-      if (sep.ketluanEl && typeof synthesizedResult.ketluan === "string") {
-        sep.ketluanEl.value = synthesizedResult.ketluan;
-        triggerInputEvents(sep.ketluanEl);
-        applied = true;
-      }
-      if (applied && undoStack.length > 0) {
-        undoStack[undoStack.length - 1].appliedMota = sep.motaEl ? sep.motaEl.value : null;
-        undoStack[undoStack.length - 1].appliedKL = sep.ketluanEl ? sep.ketluanEl.value : null;
-      }
-    }
-    return applied;
-  }
-
-  // Hiển thị Command Pill trên Floating Bar khi bác sĩ ra lệnh
-  let cmdPillTimer = null;
-  function showCommandPill(summary) {
-    const pill = document.getElementById("autoris-cmd-pill");
-    if (!pill) return;
-    pill.textContent = `⚡ ${summary || "LỆNH THƯ KÝ"}`;
-    pill.style.display = "inline-flex";
-    if (cmdPillTimer) clearTimeout(cmdPillTimer);
-    cmdPillTimer = setTimeout(() => {
-      pill.style.display = "none";
-    }, 3500);
-  }
-
-  // Âm thanh cảnh báo an toàn lâm sàng (Amber Chime: 520Hz -> 660Hz)
-  function playWarningChimeSound() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-
-      // Tone 1: 520Hz ấm
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = "triangle";
-      osc1.frequency.setValueAtTime(520, ctx.currentTime);
-      gain1.gain.setValueAtTime(0.18, ctx.currentTime);
-      gain1.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
-      osc1.connect(gain1);
-      gain1.connect(ctx.destination);
-      osc1.start();
-      osc1.stop(ctx.currentTime + 0.12);
-
-      // Tone 2: 660Hz dịu
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = "sine";
-      osc2.frequency.setValueAtTime(660, ctx.currentTime + 0.1);
-      gain2.gain.setValueAtTime(0.2, ctx.currentTime + 0.1);
-      gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
-      osc2.connect(gain2);
-      gain2.connect(ctx.destination);
-      osc2.start(ctx.currentTime + 0.1);
-      osc2.stop(ctx.currentTime + 0.28);
-    } catch (e) {
-      // Browser autoplay policy có thể chặn audio nếu chưa tương tác
-    }
-  }
-
-  // Hiển thị Amber Warning Banner khi phát hiện sai số / bất thường y khoa
-  function showAmberWarningBanner(rawText, synthesizedResult, safetyCheck, currentMota, currentKetluan, editor, sep) {
-    let warnBox = document.getElementById("autoris-amber-warning");
-    if (!warnBox) {
-      warnBox = document.createElement("div");
-      warnBox.id = "autoris-amber-warning";
-      warnBox.className = "autoris-amber-warning-card";
-      const body = document.getElementById("autoris-bar-body");
-      if (body) body.prepend(warnBox);
-    }
-
-    const anomalyMessages = safetyCheck.anomalies.map(a => `• <b>${escapeHTML(a.type)}</b>: ${escapeHTML(a.message)}`).join("<br/>");
-
-    warnBox.innerHTML = `
-      <div class="autoris-warning-header">
-        <span>⚠️ CẢNH BÁO AN TOÀN LÂM SÀNG: PHÁT HIỆN BẤT THƯỜNG</span>
-        <button id="autoris-btn-warn-close" class="autoris-icon-btn" style="color:#fcd34d; background:none; border:none; cursor:pointer;">✕</button>
-      </div>
-      <div class="autoris-warning-body">
-        <div class="autoris-warning-msg">${anomalyMessages}</div>
-        <div class="autoris-warning-diff">
-          <div><b>Câu đọc gốc:</b> <code>${escapeHTML(rawText)}</code></div>
-        </div>
-      </div>
-      <div class="autoris-warning-actions">
-        <button id="autoris-btn-warn-confirm" class="autoris-btn-warn-confirm" title="Chấp nhận nội dung đề xuất của AI">
-          ✓ Xác nhận đúng
-        </button>
-        <button id="autoris-btn-warn-raw" class="autoris-btn-warn-raw" title="Không dùng AI, chèn nguyên văn câu đọc">
-          ↺ Giữ câu đọc gốc
-        </button>
-        <button id="autoris-btn-warn-undo" class="autoris-btn-secondary" style="font-size:11px; padding:4px 6px;" title="Hủy bỏ, giữ nguyên trạng thái trước">
-          ↶ Hủy bỏ
-        </button>
-      </div>
-    `;
-    warnBox.style.display = "block";
-
-    // Bind sự kiện
-    const btnClose = document.getElementById("autoris-btn-warn-close");
-    if (btnClose) btnClose.onclick = () => { warnBox.style.display = "none"; };
-
-    const btnConfirm = document.getElementById("autoris-btn-warn-confirm");
-    if (btnConfirm) {
-      btnConfirm.onclick = () => {
-        warnBox.style.display = "none";
-        executeDirectApply(synthesizedResult, editor, sep);
-        showToast("✅ Đã áp dụng nội dung theo xác nhận của bác sĩ");
-      };
-    }
-
-    const btnRaw = document.getElementById("autoris-btn-warn-raw");
-    if (btnRaw) {
-      btnRaw.onclick = () => {
-        warnBox.style.display = "none";
-        const fallbackResult = {
-          mota: currentMota ? currentMota.trim() + "\n- " + rawText : "- " + rawText,
-          ketluan: currentKetluan,
-          summary: "Giữ nguyên câu đọc gốc"
-        };
-        executeDirectApply(fallbackResult, editor, sep);
-        showToast("↺ Đã chèn nguyên văn câu đọc gốc vào mô tả");
-      };
-    }
-
-    const btnUndo = document.getElementById("autoris-btn-warn-undo");
-    if (btnUndo) {
-      btnUndo.onclick = () => {
-        warnBox.style.display = "none";
-        showToast("↶ Đã hủy bỏ thao tác");
-      };
-    }
-  }
-
   // =========================================================================
   // 5. HỆ THỐNG HOÀN TÁC (UNDO SYSTEM)
   // =========================================================================
-  let lastStreamSnapshotSaved = false;
-  let streamResetTimer = null;
-
-  function resetStreamUndoSession() {
-    lastStreamSnapshotSaved = false;
-    if (streamResetTimer) {
-      clearTimeout(streamResetTimer);
-      streamResetTimer = null;
-    }
-  }
-
-  function saveUndoSnapshot(motaEl, ketluanEl, unifiedEl, isStream = false) {
+  function saveUndoSnapshot(motaEl, ketluanEl, unifiedEl) {
     const curUnified = unifiedEl ? (unifiedEl.isContentEditable ? unifiedEl.innerHTML : unifiedEl.value) : null;
     const curMota = motaEl ? (motaEl.isContentEditable ? motaEl.innerHTML : motaEl.value) : null;
     const curKL = ketluanEl ? (ketluanEl.isContentEditable ? ketluanEl.innerHTML : ketluanEl.value) : null;
@@ -1261,13 +634,6 @@
       }
     }
 
-    // 2. Chế độ gộp luồng đọc (Streaming Session Grouping):
-    // Trong 1 câu đọc có nhiều lần gửi tự động liên tục, chỉ lưu snapshot GỐC trước khi đọc câu đó!
-    if (isStream && lastStreamSnapshotSaved) {
-      if (streamResetTimer) clearTimeout(streamResetTimer);
-      streamResetTimer = setTimeout(resetStreamUndoSession, 3500);
-      return;
-    }
 
     const snapshot = {
       motaEl,
@@ -1279,16 +645,10 @@
       studyFingerprint: getRISStudyFingerprint()
     };
     undoStack.push(snapshot);
-    if (isStream) {
-      lastStreamSnapshotSaved = true;
-      if (streamResetTimer) clearTimeout(streamResetTimer);
-      streamResetTimer = setTimeout(resetStreamUndoSession, 3500);
-    }
     if (undoStack.length > 15) undoStack.shift();
   }
 
   function handleUndo() {
-    resetStreamUndoSession();
     if (undoStack.length === 0) {
       showToast("ℹ️ Không có thao tác nào để hoàn tác!");
       return;
@@ -1404,20 +764,11 @@
   }
 
   function getLatestAIOutput() {
-    if (lastSynthesizedReport) {
-      return lastSynthesizedReport.trim();
-    }
-    if (lastSynthesizedData) {
-      if (lastSynthesizedData.mota && lastSynthesizedData.ketluan) {
-        return `${lastSynthesizedData.mota}\n\nKẾT LUẬN:\n${lastSynthesizedData.ketluan}`.trim();
-      }
-      return (lastSynthesizedData.ketluan || lastSynthesizedData.mota || "").trim();
-    }
-    return "";
+    return (lastSynthesizedReport || "").trim();
   }
 
   function getLatestRawInput() {
-    return (lastInputText || lastDictationText || "").trim();
+    return (lastInputText || "").trim();
   }
 
   function promptFeedbackNoteAndSubmit() {
@@ -1623,12 +974,8 @@
       feedbackBtn.innerHTML = "⏳ Đang gửi lên server...";
     }
 
-    const isLungRADS = (lastSynthesizedReport && /Lung-RADS/i.test(lastSynthesizedReport)) ||
-                       (aiOutput && /Lung-RADS/i.test(aiOutput)) ||
-                       (doctorFinal && /Lung-RADS/i.test(doctorFinal));
-
     const payload = {
-      source: isLungRADS ? "pacs_lung_rads" : "voice_dictation",
+      source: "pacs_lung_rads",
       raw_input: rawInput,
       ai_output: aiOutput,
       doctor_final: doctorFinal,
@@ -1665,7 +1012,7 @@
   // =========================================================================
   // 6. THANH ĐIỀU KHIỂN NỔI (CHỈ HIỆN TRÊN TRANG RIS)
   // =========================================================================
-  async function createFloatingVoiceBar() {
+  async function createFloatingBar() {
     if (window.self !== window.top) return; // Chỉ hiện thanh nổi trên Top Frame, tránh nhân bản trong các iframes con
     if (isViewerPage()) {
       const existing = document.getElementById("autoris-floating-bar");
@@ -1696,7 +1043,6 @@
         <div class="autoris-status-pill">
           <span class="autoris-dot" id="autoris-dot-status"></span>
           <span class="autoris-title">AutoRIS</span>
-          <span id="autoris-cmd-pill" class="autoris-cmd-pill" style="display:none;">⚡ LỆNH</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
           <label class="autoris-tab-select-toggle is-active" id="autoris-tab-toggle-wrap" title="Tick chọn để cho phép nhận và điền kết quả vào tab này. Chỉ tab được tick mới điền để tránh nhầm ca bệnh khi mở nhiều tab RIS cùng lúc!">
@@ -1707,12 +1053,11 @@
         </div>
       </div>
       <div class="autoris-bar-body" id="autoris-bar-body">
-        <div id="autoris-amber-warning" class="autoris-amber-warning-card" style="display:none;"></div>
         <div class="autoris-preview-box" id="autoris-preview-text">
-          <span style="color:#64748b;">🟢 Sẵn sàng nhận giọng nói từ điện thoại (AutoRIS ZipFormer)...</span>
+          <span style="color:#64748b;">🟢 Sẵn sàng nhận kết quả dịch Lung-RADS v2026 từ PACS (F9)...</span>
         </div>
         <div class="autoris-controls">
-          <button id="autoris-btn-apply" class="autoris-btn-primary" title="Điền lại câu này vào RIS">
+          <button id="autoris-btn-apply" class="autoris-btn-primary" title="Điền lại kết quả Lung-RADS vào RIS (F8)">
             ✍️ Điền lại
           </button>
           <button id="autoris-btn-undo" class="autoris-btn-secondary" title="Hoàn tác nội dung vừa điền (Ctrl+Z)">
@@ -1837,17 +1182,11 @@
         return;
       }
 
-      // 2. Kiểm tra câu đọc từ điện thoại (ASR)
-      if (lastDictationText) {
-        enqueueDictation(lastDictationText);
-        showToast("✅ Đã xử lý và điền lại câu đọc từ điện thoại!");
-        return;
-      }
 
       if (!editor) {
         showToast("⚠️ Chưa tìm thấy khung soạn thảo RIS. Vui lòng click chuột vào ô Mô tả trên RIS rồi bấm lại!", true);
       } else {
-        showToast("ℹ️ Chưa có nội dung bản dịch hoặc câu đọc nào để điền lại!");
+        showToast("ℹ️ Chưa có bản dịch Lung-RADS nào để điền lại! Hãy bấm F9 bên trang PACS.");
       }
     }
 
@@ -1920,7 +1259,7 @@
       if (statusMsg) {
         html = `<span style="color:#38bdf8;">⏳ ${escapeHTML(statusMsg)}</span>`;
       } else {
-        html = `<span style="color:#64748b;">🟢 Sẵn sàng nhận giọng nói từ điện thoại (AutoRIS ZipFormer)...</span>`;
+        html = `<span style="color:#64748b;">🟢 Sẵn sàng nhận kết quả dịch Lung-RADS v2026 từ PACS (F9)...</span>`;
       }
     } else {
       html += `<div style="display:flex;flex-direction:column;gap:5px;">`;
@@ -1932,7 +1271,7 @@
           <div style="padding:4px 6px;border-left:3px solid ${borderColor};background:${bgColor};border-radius:3px;">
             <div style="font-size:11px;color:${isLatest ? '#f8fafc' : '#94a3b8'};">
               <span style="color:#64748b;font-size:10px;margin-right:4px;">[${item.time}]</span>
-              <b>Bác sĩ:</b> "${escapeHTML(item.text)}"
+              <b>PACS:</b> "${escapeHTML(item.text)}"
             </div>
             ${item.summary ? `<div style="color:#10b981;font-size:10.5px;margin-top:2px;">⚡ ${escapeHTML(item.summary)}</div>` : ''}
           </div>
@@ -2256,30 +1595,6 @@
   // =========================================================================
   if (isRISPage()) {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-      // A. Nhận lời đọc từ điện thoại (AutoRIS ASR)
-      if (msg.action === "ACTION_NEW_DICTATION") {
-        const data = msg.data;
-        const textToApply = data.normalized_transcript || data.raw_transcript;
-        if (!isTabSelectedForFilling()) {
-          console.log("[AutoRIS RIS] Bỏ qua ca đọc vì tab này chưa được tick '🎯 Điền tab này'.");
-          if (textToApply) {
-            updateFloatingPreview(textToApply, null, "⚪ Tab này đang tắt tick '🎯 Điền tab này' (Bỏ qua)");
-          }
-          sendResponse({ success: false, skipped: true });
-          return;
-        }
-        console.log("[AutoRIS RIS] Nhận ca đọc từ điện thoại:", textToApply);
-        if (textToApply) {
-          enqueueDictation(textToApply).then((applied) => {
-            sendResponse({ success: Boolean(applied) });
-          }).catch((err) => {
-            console.error("[AutoRIS RIS] Dictation failed:", err);
-            sendResponse({ success: false, error: err.message });
-          });
-          return true; // Giữ kết nối mở để phản hồi bất đồng bộ
-        }
-      }
-
       // B. Nhận kết quả dịch PACS Lung-RADS (từ tab PACS qua phím F9)
       if (msg.action === ACTIONS.AUTO_APPLY_PACS || msg.action === ACTIONS.AUTO_APPLY) {
         if (!isTabSelectedForFilling()) {
@@ -2341,6 +1656,12 @@
             const editor = findRISEditor();
             if (editor) {
               applySynthesizedReportToRISEditor(editor, report);
+              const klMatch = report.match(/Kết\s*luận\s*:?\s*([\s\S]*)$/i);
+              const klPreview = klMatch ? klMatch[1].trim() : "";
+              updateFloatingPreview(
+                msg.rawText ? msg.rawText.slice(0, 120) : "Báo cáo PACS Lung-RADS",
+                { summary: "Đã điền Lung-RADS v2026 vào RIS", ketluan: klPreview }
+              );
               if (playChime) playChimeSound();
               showToast("✅ Đã tự động điền kết quả dịch Lung-RADS từ PACS!");
             } else {
@@ -2370,16 +1691,16 @@
           if (bar) {
             bar.style.display = shouldShow ? "block" : "none";
           } else if (shouldShow) {
-            createFloatingVoiceBar();
+            createFloatingBar();
           }
         }
       });
     }
 
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", createFloatingVoiceBar);
+      document.addEventListener("DOMContentLoaded", createFloatingBar);
     } else {
-      createFloatingVoiceBar();
+      createFloatingBar();
     }
   }
 

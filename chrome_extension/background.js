@@ -1,9 +1,5 @@
-// background.js - Service Worker đồng bộ ASR (Điện thoại) & Tổng hợp Lung-RADS (PACS) cho AutoRIS
+// background.js - Service Worker tổng hợp & đồng bộ PACS Lung-RADS v2026 sang RIS cho AutoRIS
 importScripts("defaults.js");
-
-let pollTimer = null;
-let lastSeenId = 0;
-let isPolling = false;
 
 // 1. Khởi tạo cấu hình ban đầu khi cài đặt Extension (Zero-click Auto-migration)
 chrome.runtime.onInstalled.addListener(() => {
@@ -35,38 +31,25 @@ chrome.runtime.onInstalled.addListener(() => {
     console.log("[AutoRIS BG] Extension installed & defaults set.");
   });
 
-  startPollingLoop();
   checkAndUpdateSynthesizerCode(true);
   checkExtensionPackageUpdate(true);
-  chrome.alarms.create('autoris-keepalive', { periodInMinutes: 0.5 });
+  chrome.alarms.create('autoris-keepalive', { periodInMinutes: 5 });
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  startPollingLoop();
   checkAndUpdateSynthesizerCode(true);
   checkExtensionPackageUpdate(true);
 });
 
-startPollingLoop();
 checkAndUpdateSynthesizerCode(true);
 checkExtensionPackageUpdate(true);
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'autoris-keepalive') {
-    pollLatestDictation();
     checkAndUpdateSynthesizerCode();
     checkExtensionPackageUpdate();
   }
 });
-
-let pollCycleCounter = 0;
-
-// 2. Vòng lặp polling kiểm tra ca đọc mới từ máy chủ AutoRIS
-function startPollingLoop() {
-  if (pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(pollLatestDictation, DEFAULT_CONFIG.pollIntervalMs || 800);
-  console.log("[AutoRIS BG] AutoRIS server polling started.");
-}
 
 // 2.2. Kiểm tra và tự động cập nhật luật ClinicalSynthesizer từ VPS
 async function checkAndUpdateSynthesizerCode(force = false) {
@@ -211,83 +194,6 @@ async function checkExtensionPackageUpdate(force = false) {
   }
 }
 
-async function pollLatestDictation() {
-  if (isPolling) return;
-  isPolling = true;
-
-  // Cứ mỗi 2 chu kỳ (~1.6s) kiểm tra luật mới từ VPS
-  pollCycleCounter++;
-  if (pollCycleCounter % 2 === 0) {
-    checkAndUpdateSynthesizerCode();
-  }
-  // Cứ mỗi 100 chu kỳ (~80s) kiểm tra bản cập nhật Extension package mới
-  if (pollCycleCounter % 100 === 0) {
-    checkExtensionPackageUpdate();
-  }
-
-  try {
-    const config = await chrome.storage.local.get([
-      STORAGE_KEYS.SERVER_URL,
-      STORAGE_KEYS.API_TOKEN,
-      STORAGE_KEYS.LAST_APPLIED_ID
-    ]);
-    const serverUrl = (config[STORAGE_KEYS.SERVER_URL] || DEFAULT_CONFIG.serverUrl).trim().replace(/\/+$/, "");
-    const token = (config[STORAGE_KEYS.API_TOKEN] || "").trim();
-    const lastId = config[STORAGE_KEYS.LAST_APPLIED_ID] || lastSeenId || 0;
-
-    const url = `${serverUrl}/api/dictation/latest${lastId ? `?after_id=${encodeURIComponent(lastId)}` : ""}`;
-    const headers = { "Accept": "application/json" };
-    if (token) {
-      headers["X-Client-Token"] = token;
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-    const resp = await fetch(url, {
-      method: "GET",
-      cache: "no-store",
-      headers
-    });
-
-    if (!resp.ok) {
-      isPolling = false;
-      return;
-    }
-
-    const data = await resp.json();
-    if (data && data.has_new) {
-      const itemsToProcess = (data.dictations && Array.isArray(data.dictations) && data.dictations.length > 0)
-        ? data.dictations
-        : (data.dictation ? [data.dictation] : []);
-
-      for (const item of itemsToProcess) {
-        const itemId = item.id;
-        if (!itemId || itemId === lastSeenId) continue;
-
-        lastSeenId = itemId;
-        await chrome.storage.local.set({
-          [STORAGE_KEYS.LAST_APPLIED_ID]: itemId,
-          [STORAGE_KEYS.LAST_DICTATION]: item
-        });
-
-        console.log("[AutoRIS BG] New phone dictation received:", item);
-
-        // Lưu vào danh sách lịch sử gần nhất (tối đa 10 câu)
-        const histResult = await chrome.storage.local.get(STORAGE_KEYS.RECENT_HISTORY);
-        const history = histResult[STORAGE_KEYS.RECENT_HISTORY] || [];
-        history.unshift(item);
-        if (history.length > 10) history.pop();
-        await chrome.storage.local.set({ [STORAGE_KEYS.RECENT_HISTORY]: history });
-
-        // Phát sóng lệnh tới tất cả các tab RIS đang mở theo đúng thứ tự
-        broadcastDictationToRISTabs(item);
-      }
-    }
-  } catch (err) {
-    // Network silence
-  } finally {
-    isPolling = false;
-  }
-}
-
 // 2.5. Kiểm tra URL trang xem ảnh DICOM viewer (tránh phát sóng vào tab xem ảnh)
 function isViewerUrl(url) {
   if (!url) return false;
@@ -306,37 +212,7 @@ function isViewerUrl(url) {
          lower.includes("weasis");
 }
 
-// 3. Phát sóng ca đọc tới các tab RIS
-function broadcastDictationToRISTabs(dictationItem) {
-  chrome.tabs.query({}, (tabs) => {
-    if (!tabs || tabs.length === 0) return;
-
-    for (const tab of tabs) {
-      if (!tab.url) continue;
-      const url = tab.url.toLowerCase();
-      if (isViewerUrl(url)) continue; // Bỏ qua tab DICOM viewer/vrViewer
-
-      const isTarget = url.includes("192.168.50.105") ||
-                       url.includes("benhviendaihocyhanoi.com") ||
-                       url.includes("study/reading") ||
-                       url.includes("/ris/") ||
-                       url.includes("ris_") ||
-                       url.includes("diagnosis") ||
-                       url.includes("report");
-
-      if (isTarget) {
-        chrome.tabs.sendMessage(tab.id, {
-          action: "ACTION_NEW_DICTATION",
-          data: dictationItem
-        }, () => {
-          if (chrome.runtime.lastError) { /* ignore */ }
-        });
-      }
-    }
-  });
-}
-
-// 4. Phát sóng kết quả dịch PACS Lung-RADS sang các tab RIS
+// 3. Phát sóng kết quả dịch PACS Lung-RADS sang các tab RIS
 function broadcastPACSToRISTabs(pacsReportText, timestamp, rawText = "") {
   chrome.tabs.query({}, (tabs) => {
     if (!tabs || tabs.length === 0) return;
@@ -392,8 +268,8 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
         STORAGE_KEYS.SERVER_URL
       ]);
       const serverUrl = (data[STORAGE_KEYS.SERVER_URL] || DEFAULT_CONFIG.serverUrl).trim().replace(/\/+$/, "");
-      const dlUrl = data[STORAGE_KEYS.EXTENSION_DOWNLOAD_URL] || `${serverUrl}/autoris-extension-v1.2.1.zip`;
-      const urlFileName = dlUrl.split("/").pop().split("?")[0] || "autoris-extension-v1.2.1.zip";
+      const dlUrl = data[STORAGE_KEYS.EXTENSION_DOWNLOAD_URL] || `${serverUrl}/autoris-extension.zip`;
+      const urlFileName = dlUrl.split("/").pop().split("?")[0] || "autoris-extension.zip";
 
       if (chrome.downloads && chrome.downloads.download) {
         chrome.downloads.download({
@@ -422,15 +298,6 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
       .then(data => sendResponse({ success: true, data }))
       .catch(err => sendResponse({ success: false, error: err.message }));
     return true;
-  }
-
-  // C. Điền lại ca đọc từ lịch sử
-  if (req.action === "RE_APPLY_DICTATION") {
-    if (req.dictation) {
-      broadcastDictationToRISTabs(req.dictation);
-      sendResponse({ success: true });
-    }
-    return false;
   }
 
   // D. Tổng hợp PACS Chest CT Lung-RADS (Từ nút PACS F9)
@@ -500,17 +367,6 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     }
     sendResponse({ success: true });
     return false;
-  }
-
-  // E. Tổng hợp báo cáo lâm sàng qua AI (Đọc từ điện thoại -> Phân bổ mô tả & kết luận)
-  if (req.action === "SYNTHESIZE_REPORT" && req.payload?.dictationText) {
-    handleAISynthesis(req.payload || {})
-      .then(result => sendResponse({ success: true, data: result }))
-      .catch(err => {
-        console.error("[AutoRIS BG] AI Synthesis error:", err);
-        sendResponse({ success: false, error: err.message });
-      });
-    return true;
   }
 
   // F. Lưu phản hồi / báo lỗi ca bệnh của bác sĩ lên server
@@ -612,63 +468,6 @@ async function callAutorisServerProxy(serverUrl, rawText, systemPrompt, preferre
 
 // Biến đếm round-robin toàn cục cho các key Google Gemini Direct
 let roundRobinGoogleKeyIndex = 0;
-
-// 6. Xử lý gọi AI Synthesizer cho lời đọc điện thoại (Proxy VPS -> 9router -> Fallback Direct Google luân phiên)
-async function handleAISynthesis(payload) {
-  const { currentMota, currentKetluan, dictationText } = payload;
-  const config = await chrome.storage.local.get([
-    STORAGE_KEYS.CONNECTION_MODE,
-    STORAGE_KEYS.AI_API_ENDPOINT,
-    STORAGE_KEYS.AI_API_KEY,
-    STORAGE_KEYS.AI_MODEL,
-    STORAGE_KEYS.GOOGLE_KEYS_POOL,
-    STORAGE_KEYS.SERVER_URL
-  ]);
-
-  const mode = config[STORAGE_KEYS.CONNECTION_MODE] || DEFAULT_CONFIG.connectionMode;
-  const serverUrl = (config[STORAGE_KEYS.SERVER_URL] || DEFAULT_CONFIG.serverUrl).trim();
-  const endpoint = (config[STORAGE_KEYS.AI_API_ENDPOINT] || DEFAULT_CONFIG.aiEndpoint).trim().replace(/\/+$/, "");
-  const apiKey = (config[STORAGE_KEYS.AI_API_KEY] || DEFAULT_CONFIG.aiKey).trim();
-  const model = (config[STORAGE_KEYS.AI_MODEL] || DEFAULT_CONFIG.aiModel).trim();
-  const googleKeysPool = config[STORAGE_KEYS.GOOGLE_KEYS_POOL] || DEFAULT_CONFIG.googleKeysPool;
-
-  const userPrompt = `MẪU BÁO CÁO HIỆN TẠI TRÊN RIS:
-MÔ TẢ:
-${currentMota || "(Chưa có mô tả)"}
-
-KẾT LUẬN:
-${currentKetluan || "(Chưa có kết luận)"}
-
-LỜI BÁC SĨ ĐỌC:
-${dictationText}
-`;
-
-  if (mode === "direct") {
-    const rawOut = await callGoogleGeminiDirect(googleKeysPool, model, RADIOLOGY_SYSTEM_PROMPT, userPrompt);
-    return parseAIJsonResult(rawOut);
-  }
-
-  // Chế độ "auto" hoặc "server": Ưu tiên 9router (qua Server VPS hoặc kết nối trực tiếp)
-  // Chỉ khi không kết nối được mới fallback sang Google Direct luân phiên 3 key
-  try {
-    const rawOut = await callAutorisServerProxy(serverUrl, userPrompt, RADIOLOGY_SYSTEM_PROMPT, model, TIMING.PROXY_TIMEOUT_MS);
-    return parseAIJsonResult(rawOut);
-  } catch (proxyErr) {
-    console.warn("[AutoRIS BG] Server proxy gặp sự cố, thử tiếp 9router trực tiếp...", proxyErr.message);
-    try {
-      const rawOut = await callOpenAICompatibleServer(endpoint, apiKey, model, RADIOLOGY_SYSTEM_PROMPT, userPrompt);
-      return parseAIJsonResult(rawOut);
-    } catch (serverErr) {
-      console.warn("[AutoRIS BG] 9router gặp sự cố, chuyển tiếp sang Google Direct API luân phiên 3 key...", serverErr.message);
-      try {
-        const rawOut = await callGoogleGeminiDirect(googleKeysPool, model, RADIOLOGY_SYSTEM_PROMPT, userPrompt);
-        return parseAIJsonResult(rawOut);
-      } catch (directErr) {
-        throw new Error(`Server: ${proxyErr.message}; 9router: ${serverErr.message}; Google Direct: ${directErr.message}`);
-      }
-    }
-  }
-}
 
 // 7. Xử lý gọi AI Synthesizer cho PACS Chest CT Lung-RADS (Server Proxy -> 9router -> Fallback Direct Google)
 async function handlePACSSynthesizeReport(payload) {
@@ -949,43 +748,4 @@ ${userPrompt}` }]
   }
 
   throw lastError || new Error("Không thể kết nối tới Google Gemini Trực tiếp sau khi đã thử tất cả các key luân phiên");
-}
-
-// 10. Hàm bóc tách chuỗi JSON an toàn từ kết quả AI
-function parseAIJsonResult(rawOutput) {
-  let cleaned = (rawOutput || "").trim();
-  // Xóa các code block markdown ```json ... ```
-  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-
-  // Bóc tách block JSON ngoặc nhọn ngoài cùng
-  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-  if (jsonMatch) {
-    cleaned = jsonMatch[0];
-  }
-
-  try {
-    const parsed = JSON.parse(cleaned);
-    return {
-      affected_organ: (parsed.affected_organ || "").trim().toLowerCase(),
-      updated_organ_line: (parsed.updated_organ_line || "").trim(),
-      is_new_organ: !!parsed.is_new_organ,
-      insert_after: (parsed.insert_after || "Lách").trim(),
-      hach_line: parsed.hach_line ? parsed.hach_line.trim() : null,
-      mota: (parsed.mota || "").trim(),
-      ketluan: (parsed.ketluan || "").trim(),
-      summary: (parsed.summary || "").trim()
-    };
-  } catch (err) {
-    console.warn("[AutoRIS BG] Lỗi parse JSON AI, trả về thô:", err);
-    return {
-      affected_organ: "",
-      updated_organ_line: "",
-      is_new_organ: false,
-      insert_after: "Lách",
-      hach_line: null,
-      mota: rawOutput.trim(),
-      ketluan: "",
-      summary: "AI hoàn tất"
-    };
-  }
 }

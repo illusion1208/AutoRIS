@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "AutoRIS - Multi-Modality Medical Secretary & PACS Translator",
-  "version": "2.2.0",
+  "name": "AutoRIS - PACS Lung-RADS v2026 Translator & RIS Auto-Fill",
+  "version": "2.3.0",
   "author": "AutoRIS Team",
-  "description": "Thư ký Y khoa Trí tuệ Nhân tạo Đa Phương tiện (Siêu âm, CT, MRI, X-quang) & Bộ Gác cổng An toàn Lâm sàng 2.0",
+  "description": "Dịch & chuẩn hoá báo cáo CLVT ngực theo chuẩn ACR Lung-RADS v2026 từ PACS và tự động điền vào RIS",
   "permissions": [
     "storage",
     "clipboardWrite",
@@ -28,7 +28,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "AutoRIS - Cài đặt Dictation vào RIS & PACS"
+    "default_title": "AutoRIS - Cài đặt PACS Lung-RADS v2026"
   },
   "options_ui": {
     "page": "popup.html",
