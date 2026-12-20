@@ -615,6 +615,243 @@
     return true;
   }
 
+  // Helper trích xuất PID, Accession Number & StudyUID từ trang RIS (đa tầng + iframe same-origin)
+  function normalizeCandidatePid(raw) {
+    if (!raw) return "";
+    const txt = String(raw).trim();
+    if (!txt) return "";
+    // Ưu tiên chuỗi số thuần 6-14 chữ số (PID phổ biến trên RIS)
+    const digitMatch = txt.match(/\b(\d{6,14})\b/);
+    if (digitMatch) return digitMatch[1];
+    // Hỗ trợ mã chữ+số ngắn không chứa khoảng trắng
+    const alphaNumMatch = txt.match(/^([A-Z0-9][A-Z0-9_-]{5,15})$/i);
+    if (alphaNumMatch && /\d{4,}/.test(alphaNumMatch[1])) return alphaNumMatch[1];
+    return "";
+  }
+
+  function normalizeCandidateAccession(raw) {
+    if (!raw) return "";
+    const txt = String(raw).trim();
+    if (!txt) return "";
+    const m = txt.match(/\b([A-Z0-9_-]{5,20})\b/i);
+    if (m && /\d{4,}/.test(m[1])) return m[1];
+    return "";
+  }
+
+  function normalizeCandidateStudyUid(raw) {
+    if (!raw) return "";
+    const txt = String(raw).trim();
+    const m = txt.match(/\b(1\.2\.[0-9]+(?:\.[0-9]+){3,})\b/);
+    return m ? m[1] : "";
+  }
+
+  function extractIdsFromDocument(doc, win) {
+    let pid = "";
+    let accessionNumber = "";
+    let studyUid = "";
+    let pidSource = "";
+
+    if (!doc) return { pid, accessionNumber, studyUid, pidSource };
+
+    // 1. URL query params (nếu có)
+    try {
+      const href = win?.location?.href || "";
+      if (href) {
+        const uidFromUrl = href.match(/[?&](?:studyuid|study_uid|studyinstanceuid)=([^&#]+)/i);
+        if (uidFromUrl) {
+          studyUid = normalizeCandidateStudyUid(decodeURIComponent(uidFromUrl[1]));
+        }
+        const pidFromUrl = href.match(/[?&](?:patientid|patient_id|pid|mabn|ma_bn)=([^&#]+)/i);
+        if (pidFromUrl && !pid) {
+          const cand = normalizeCandidatePid(decodeURIComponent(pidFromUrl[1]));
+          if (cand) { pid = cand; pidSource = "url"; }
+        }
+        const accFromUrl = href.match(/[?&](?:accessionnumber|accessionnum|accession_num|accession|sophieu|so_phieu)=([^&#]+)/i);
+        if (accFromUrl && !accessionNumber) {
+          accessionNumber = normalizeCandidateAccession(decodeURIComponent(accFromUrl[1]));
+        }
+      }
+    } catch (e) {}
+
+    // 2. Đoạn text bác sĩ đang bôi đen (ưu tiên cao nhất cho PID)
+    try {
+      const selected = win?.getSelection ? String(win.getSelection() || "").trim() : "";
+      if (selected) {
+        const selUid = normalizeCandidateStudyUid(selected);
+        if (selUid && !studyUid) studyUid = selUid;
+        const selPid = normalizeCandidatePid(selected);
+        if (selPid) { pid = selPid; pidSource = "selection"; }
+      }
+    } catch (e) {}
+
+    // 3. StudyUID trực tiếp trong link vrViewer / StudyUID hoặc data-* attribute
+    if (!studyUid) {
+      try {
+        const uidEls = doc.querySelectorAll(
+          "a[href*='vrViewer'], a[href*='vrviewer'], a[href*='StudyUID'], a[href*='studyUid'], a[href*='study_uid'], [data-study-uid], [data-studyuid], [data-study_uid]"
+        );
+        for (const el of uidEls) {
+          const raw = el.getAttribute?.("data-study-uid") ||
+                      el.getAttribute?.("data-studyuid") ||
+                      el.getAttribute?.("data-study_uid") ||
+                      el.getAttribute?.("href") || "";
+          const found = normalizeCandidateStudyUid(raw);
+          if (found) { studyUid = found; break; }
+        }
+      } catch (e) {}
+    }
+
+    // 4. Selector PID rõ ràng trên RIS
+    if (!pid) {
+      const pidSelectors = [
+        "#lbl-mabenhnhan", "#txt-patient-id", "#patientId", "#patientID", "#pid",
+        "#txtMaYTe", "#maYTe", "#maBenhNhan", ".patient-id", ".patient-code", ".pid",
+        "[id*='ma_bn' i]", "[id*='mabn' i]", "[id*='patient_id' i]", "[id*='patientid' i]",
+        "[name*='patientId' i]", "[name*='patient_id' i]", "[name*='pid' i]",
+        "[data-patient-id]", "[data-pid]"
+      ];
+      for (const sel of pidSelectors) {
+        try {
+          const els = doc.querySelectorAll(sel);
+          for (const el of els) {
+            const raw = el.getAttribute?.("data-patient-id") ||
+                        el.getAttribute?.("data-pid") ||
+                        el.value ||
+                        el.innerText ||
+                        el.textContent || "";
+            const cand = normalizeCandidatePid(raw);
+            if (cand) { pid = cand; pidSource = "selector"; break; }
+          }
+          if (pid) break;
+        } catch (e) {}
+      }
+    }
+
+    // 5. Quét nhãn - giá trị kề cạnh (label-sibling DOM scan) cho PID & Accession
+    const pidLabelRegex = /^(?:PID|Mã\s*BN|Mã\s*bệnh\s*nhân|Mã\s*y\s*tế|Patient\s*ID)\s*:?\s*(.*)$/i;
+    const accLabelRegex = /^(?:Accession(?:\s*No\.?|\s*Number)?|Acc(?:\s*No\.?)?|Mã\s*chỉ\s*định|Số\s*phiếu)\s*:?\s*(.*)$/i;
+    if (!pid || !accessionNumber) {
+      try {
+        const labelEls = doc.querySelectorAll("label, th, dt, span, div, td, b, strong");
+        for (const el of labelEls) {
+          const txt = (el.innerText || el.textContent || "").trim();
+          if (!txt || txt.length > 80) continue;
+
+          if (!pid) {
+            const pm = txt.match(pidLabelRegex);
+            if (pm) {
+              let cand = normalizeCandidatePid(pm[1]);
+              if (!cand && el.nextElementSibling) {
+                cand = normalizeCandidatePid(el.nextElementSibling.value || el.nextElementSibling.innerText || el.nextElementSibling.textContent);
+              }
+              if (!cand && el.parentElement?.nextElementSibling) {
+                cand = normalizeCandidatePid(el.parentElement.nextElementSibling.value || el.parentElement.nextElementSibling.innerText || el.parentElement.nextElementSibling.textContent);
+              }
+              if (cand) { pid = cand; pidSource = "label"; }
+            }
+          }
+
+          if (!accessionNumber) {
+            const am = txt.match(accLabelRegex);
+            if (am) {
+              let cand = normalizeCandidateAccession(am[1]);
+              if (!cand && el.nextElementSibling) {
+                cand = normalizeCandidateAccession(el.nextElementSibling.value || el.nextElementSibling.innerText || el.nextElementSibling.textContent);
+              }
+              if (!cand && el.parentElement?.nextElementSibling) {
+                cand = normalizeCandidateAccession(el.parentElement.nextElementSibling.value || el.parentElement.nextElementSibling.innerText || el.parentElement.nextElementSibling.textContent);
+              }
+              if (cand) accessionNumber = cand;
+            }
+          }
+
+          if (pid && accessionNumber) break;
+        }
+      } catch (e) {}
+    }
+
+    // 6. Selector Accession rõ ràng
+    if (!accessionNumber) {
+      const accSelectors = [
+        "#accessionNumber", "#accessionNum", ".accession-number",
+        "[id*='accession' i]", "[id*='so_phieu' i]", "[id*='sophieu' i]", "[name*='accession' i]"
+      ];
+      for (const sel of accSelectors) {
+        try {
+          const els = doc.querySelectorAll(sel);
+          for (const el of els) {
+            const cand = normalizeCandidateAccession(el.value || el.innerText || el.textContent || "");
+            if (cand) { accessionNumber = cand; break; }
+          }
+          if (accessionNumber) break;
+        } catch (e) {}
+      }
+    }
+
+    // 7. Regex toàn văn body text (PID & Accession)
+    let bodyText = "";
+    try {
+      bodyText = (doc.body?.innerText || doc.body?.textContent || "").normalize("NFC");
+    } catch (e) {}
+
+    if (!pid && bodyText) {
+      const bodyPidMatch = bodyText.match(/(?:^|[\s,;|])(?:PID|Mã\s*BN|Mã\s*bệnh\s*nhân|Mã\s*y\s*tế|Patient\s*ID)\s*[:#]?\s*([A-Z0-9]{6,14})/iu);
+      if (bodyPidMatch) {
+        const cand = normalizeCandidatePid(bodyPidMatch[1]);
+        if (cand) { pid = cand; pidSource = "regex"; }
+      }
+    }
+
+    if (!accessionNumber && bodyText) {
+      const bodyAccMatch = bodyText.match(/(?:^|[\s,;|])(?:Accession(?:\s*No\.?|\s*Number)?|Mã\s*chỉ\s*định|Số\s*phiếu)\s*[:#]?\s*([A-Z0-9_-]{5,20})/iu);
+      if (bodyAccMatch) {
+        accessionNumber = normalizeCandidateAccession(bodyAccMatch[1]);
+      }
+    }
+
+    // 8. Dòng bảng đang được chọn (8-12 chữ số)
+    if (!pid) {
+      try {
+        const selectedRows = doc.querySelectorAll("tr.selected, tr.active, tr[aria-selected='true'], .el-table__row.current-row, .ant-table-row-selected");
+        for (const row of selectedRows) {
+          const rowText = (row.innerText || row.textContent || "").trim();
+          const m = rowText.match(/\b(\d{8,12})\b/);
+          if (m) { pid = m[1]; pidSource = "selected_row"; break; }
+        }
+      } catch (e) {}
+    }
+
+    return { pid, accessionNumber, studyUid, pidSource };
+  }
+
+  function extractRISPatientIdentifiers() {
+    const topIds = extractIdsFromDocument(document, window);
+    let pid = topIds.pid;
+    let accessionNumber = topIds.accessionNumber;
+    let studyUid = topIds.studyUid;
+    let source = topIds.pidSource || "";
+
+    if (!pid || !accessionNumber || !studyUid) {
+      try {
+        const frames = document.querySelectorAll("iframe, frame");
+        for (const frame of frames) {
+          try {
+            const fDoc = frame.contentDocument || frame.contentWindow?.document;
+            const fWin = frame.contentWindow;
+            if (!fDoc) continue;
+            const fIds = extractIdsFromDocument(fDoc, fWin);
+            if (!pid && fIds.pid) { pid = fIds.pid; source = fIds.pidSource ? `iframe_${fIds.pidSource}` : "iframe"; }
+            if (!accessionNumber && fIds.accessionNumber) accessionNumber = fIds.accessionNumber;
+            if (!studyUid && fIds.studyUid) studyUid = fIds.studyUid;
+            if (pid && accessionNumber && studyUid) break;
+          } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
+    return { pid, accessionNumber, studyUid, source };
+  }
+
   // =========================================================================
   // 5. HỆ THỐNG HOÀN TÁC (UNDO SYSTEM)
   // =========================================================================
@@ -1054,9 +1291,12 @@
       </div>
       <div class="autoris-bar-body" id="autoris-bar-body">
         <div class="autoris-preview-box" id="autoris-preview-text">
-          <span style="color:#64748b;">🟢 Sẵn sàng nhận kết quả dịch Lung-RADS v2026 từ PACS (F9)...</span>
+          <span style="color:#64748b;">🟢 Sẵn sàng: F10 mở uAI tìm nốt • F9 dịch Lung-RADS v2026 sang RIS...</span>
         </div>
         <div class="autoris-controls">
+          <button id="autoris-btn-uai" class="autoris-btn-uai" title="Mở thẳng cửa sổ tìm nốt phổi uAI theo PID ca đang mở trên RIS (Phím tắt: F10 hoặc Alt+U)">
+            🔍 Mở uAI tìm nốt (F10)
+          </button>
           <button id="autoris-btn-apply" class="autoris-btn-primary" title="Điền lại kết quả Lung-RADS vào RIS (F8)">
             ✍️ Điền lại
           </button>
@@ -1190,6 +1430,117 @@
       }
     }
 
+    let uaiOpeningInProgress = false;
+    async function handleOpenUaiAction() {
+      if (uaiOpeningInProgress) return;
+      if (!isExtensionValid()) {
+        showToast("⚠️ Tiện ích vừa tải lại. Vui lòng bấm F5 lại trang RIS!", true);
+        return;
+      }
+
+      // Tự động tick chọn tab RIS này để lát bấm F9 trên uAI sẽ điền đúng về đây
+      if (!chkTarget.checked) {
+        userExplicitlyUnchecked = false;
+        chrome.storage.local.set({ [STORAGE_KEYS.ACTIVE_TARGET_TAB]: TAB_INSTANCE_ID });
+        updateTabActiveUI(true);
+      }
+
+      let { pid, accessionNumber, studyUid, source } = extractRISPatientIdentifiers();
+
+      // Fallback 1: Đọc clipboard nếu là PID thuần 6-14 chữ số
+      if (!pid && !accessionNumber && !studyUid) {
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
+            const clip = (await navigator.clipboard.readText()).trim();
+            if (/^\d{6,14}$/.test(clip)) {
+              pid = clip;
+              source = "clipboard";
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Fallback 2: Hỏi bác sĩ nhập/dán PID thủ công nếu DOM RIS không nhận diện được
+      if (!pid && !accessionNumber && !studyUid) {
+        const manual = window.prompt(
+          "Không tự nhận diện được PID trên trang RIS.\nVui lòng nhập hoặc dán PID bệnh nhân để mở thẳng cửa sổ tìm nốt uAI:",
+          ""
+        );
+        if (!manual || !manual.trim()) return;
+        const cleaned = manual.trim();
+        const uidCand = normalizeCandidateStudyUid(cleaned);
+        if (uidCand) {
+          studyUid = uidCand;
+        } else {
+          pid = normalizeCandidatePid(cleaned) || cleaned;
+        }
+        source = "prompt";
+      }
+
+      const uaiBtn = document.getElementById("autoris-btn-uai");
+      const originalText = uaiBtn ? uaiBtn.innerHTML : "";
+      const displayId = pid || accessionNumber || (studyUid ? studyUid.slice(-10) : "");
+      uaiOpeningInProgress = true;
+      if (uaiBtn) {
+        uaiBtn.disabled = true;
+        uaiBtn.innerHTML = `⏳ Đang mở uAI (${escapeHTML(displayId)})...`;
+      }
+      updateFloatingPreview("", null, `Đang mở cửa sổ tìm nốt uAI cho ${displayId}...`);
+
+      try {
+        const res = await new Promise((resolve, reject) => {
+          chrome.runtime.sendMessage({
+            action: ACTIONS.OPEN_UAI_NODULE_VIEWER,
+            payload: { pid, accessionNumber, studyUid, source }
+          }, (response) => {
+            if (chrome.runtime.lastError) {
+              return reject(new Error(chrome.runtime.lastError.message));
+            }
+            if (response && response.success) {
+              resolve(response.data);
+            } else {
+              reject(new Error(response?.error || "Không mở được cửa sổ uAI"));
+            }
+          });
+        });
+
+        playChimeSound();
+        const labelPid = res?.patientId || displayId;
+        const actionMsg = res?.reused
+          ? `✅ Đã chuyển & tải ca mới trên tab uAI tìm nốt (PID: ${labelPid})`
+          : `✅ Đã mở cửa sổ tìm nốt uAI (PID: ${labelPid})`;
+        showToast(actionMsg);
+        updateFloatingPreview("", null, `Đã mở uAI tìm nốt: ${labelPid}${res?.studyDescription ? " • " + res.studyDescription : ""}`);
+      } catch (err) {
+        console.error("[AutoRIS RIS] Lỗi mở uAI:", err);
+        showToast(`❌ ${err.message}`, true);
+        updateFloatingPreview("", null, `Lỗi mở uAI: ${err.message}`);
+      } finally {
+        uaiOpeningInProgress = false;
+        if (uaiBtn) {
+          uaiBtn.disabled = false;
+          uaiBtn.innerHTML = originalText;
+        }
+      }
+    }
+
+    const uaiBtnEl = document.getElementById("autoris-btn-uai");
+    if (uaiBtnEl) {
+      uaiBtnEl.addEventListener("click", handleOpenUaiAction);
+    }
+
+    // Phím tắt F10 hoặc Alt+U trên trang RIS: Mở thẳng cửa sổ tìm nốt uAI theo PID
+    window.addEventListener("keydown", (e) => {
+      if (window.self !== window.top) return;
+      if (e.key === "F10" || (e.altKey && (e.key === "U" || e.key === "u" || e.code === "KeyU"))) {
+        if (isRISPage()) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleOpenUaiAction();
+        }
+      }
+    });
+
     document.getElementById("autoris-btn-apply").addEventListener("click", handleRefillAction);
 
     // Phím tắt F8 hoặc Alt+D trên trang RIS: Điền lại ngay lập tức
@@ -1259,7 +1610,7 @@
       if (statusMsg) {
         html = `<span style="color:#38bdf8;">⏳ ${escapeHTML(statusMsg)}</span>`;
       } else {
-        html = `<span style="color:#64748b;">🟢 Sẵn sàng nhận kết quả dịch Lung-RADS v2026 từ PACS (F9)...</span>`;
+        html = `<span style="color:#64748b;">🟢 Sẵn sàng: F10 mở uAI tìm nốt • F9 dịch Lung-RADS v2026 sang RIS...</span>`;
       }
     } else {
       html += `<div style="display:flex;flex-direction:column;gap:5px;">`;

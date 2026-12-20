@@ -108,6 +108,34 @@
   gap: 6px;
 }
 
+.autoris-btn-uai {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  border: 1px solid #10b981;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
+}
+
+.autoris-btn-uai:hover {
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.45);
+}
+
+.autoris-btn-uai:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .autoris-btn-primary {
   flex: 1;
   display: flex;

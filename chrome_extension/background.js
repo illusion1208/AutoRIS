@@ -387,7 +387,212 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
       .catch(err => sendResponse({ success: false, error: err.message }));
     return true;
   }
+
+  // H. Mở thẳng cửa sổ tìm nốt phổi uAI (app=3) từ RIS theo PID / Accession / StudyUID
+  if (req.action === ACTIONS.OPEN_UAI_NODULE_VIEWER || req.action === "OPEN_UAI_NODULE_VIEWER") {
+    handleOpenUaiNoduleViewer(req.payload || {})
+      .then((data) => sendResponse({ success: true, data }))
+      .catch((err) => {
+        console.error("[AutoRIS BG] uAI quick-open error:", err);
+        sendResponse({ success: false, error: err.message });
+      });
+    return true;
+  }
 });
+
+// 5.2. Gọi API uAI nội bộ để tra cứu StudyUID & mở thẳng cửa sổ tìm nốt phổi (app=3)
+async function fetchUaiStudyList(uaiBaseUrl, filterOverrides = {}) {
+  const cleanBase = String(uaiBaseUrl || DEFAULT_CONFIG.uaiBaseUrl).trim().replace(/\/+$/, "");
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+  const body = {
+    patientID: "",
+    patientName: "",
+    gender: 0,
+    accessionNum: "",
+    beginDate: "",
+    endDate: "",
+    updateBeginTime: "",
+    updateEndTime: "",
+    modality: "CT",
+    calStatusIndex: 1,
+    readStatus: 0,
+    pageNumber: 0,
+    pageSize: 20,
+    label: "CT_LUNG",
+    diseaseParam: null,
+    diseaseParam1: null,
+    sortBy: 0,
+    updateTimeSortBy: 0,
+    clientIp: null,
+    sortDimension: 0,
+    ...filterOverrides
+  };
+
+  try {
+    const res = await fetch(`${cleanBase}/api/pa/new_study_list`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      throw new Error(`uAI tra cứu ca bệnh lỗi HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    if (Array.isArray(json?.data)) return json.data;
+    if (Array.isArray(json?.data?.list)) return json.data.list;
+    return [];
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw new Error("Kết nối tới uAI vượt quá thời gian chờ (10s)");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function fetchUaiFirstImageInfo(uaiBaseUrl, studyUid) {
+  const cleanBase = String(uaiBaseUrl || DEFAULT_CONFIG.uaiBaseUrl).trim().replace(/\/+$/, "");
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const res = await fetch(`${cleanBase}/api/v1/ct_lung/get_first_image_info`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({
+        study_uid: studyUid,
+        param_ip: "",
+        param_user_id: "",
+        param_mac: ""
+      }),
+      signal: controller.signal
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data || null;
+  } catch (err) {
+    console.warn("[AutoRIS BG] Không lấy được first_image_info từ uAI (vẫn mở StudyUID trực tiếp):", err.message);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function handleOpenUaiNoduleViewer(payload = {}) {
+  const stored = await chrome.storage.local.get([STORAGE_KEYS.UAI_BASE_URL]);
+  const uaiBaseUrl = String(payload.uaiBaseUrl || stored[STORAGE_KEYS.UAI_BASE_URL] || DEFAULT_CONFIG.uaiBaseUrl)
+    .trim()
+    .replace(/\/+$/, "");
+
+  const pid = String(payload.pid || "").trim();
+  const accessionNumber = String(payload.accessionNumber || "").trim();
+  const directStudyUid = String(payload.studyUid || "").trim();
+
+  if (!pid && !accessionNumber && !directStudyUid) {
+    throw new Error("Không tìm thấy PID, mã chỉ định hoặc StudyUID trên RIS.");
+  }
+
+  let targetStudyUid = directStudyUid;
+  let selectedStudy = null;
+  let lastLookupErr = null;
+
+  if (!targetStudyUid) {
+    let studies = [];
+
+    if (pid) {
+      try {
+        studies = await fetchUaiStudyList(uaiBaseUrl, {
+          patientID: pid,
+          label: "CT_LUNG",
+          modality: "CT",
+          calStatusIndex: 1
+        });
+      } catch (err) {
+        lastLookupErr = err;
+      }
+    }
+
+    if (studies.length === 0 && pid) {
+      try {
+        studies = await fetchUaiStudyList(uaiBaseUrl, {
+          patientID: pid,
+          label: "ALL",
+          modality: "ALL",
+          calStatusIndex: 0
+        });
+      } catch (err) {
+        lastLookupErr = err;
+      }
+    }
+
+    if (studies.length === 0 && accessionNumber) {
+      try {
+        studies = await fetchUaiStudyList(uaiBaseUrl, {
+          accessionNum: accessionNumber,
+          label: "ALL",
+          modality: "ALL",
+          calStatusIndex: 0
+        });
+      } catch (err) {
+        lastLookupErr = err;
+      }
+    }
+
+    if (studies.length === 0) {
+      if (lastLookupErr) {
+        throw new Error(`Không kết nối được uAI (${lastLookupErr.message})`);
+      }
+      throw new Error(`Không tìm thấy ca CT phổi trên uAI cho PID "${pid || accessionNumber}".`);
+    }
+
+    selectedStudy = selectBestUaiStudy(studies, { studyUid: directStudyUid, accessionNumber });
+    targetStudyUid = String(selectedStudy?.study_uid || selectedStudy?.studyUid || "").trim();
+    if (!targetStudyUid) {
+      throw new Error(`Ca bệnh trên uAI không có StudyUID hợp lệ (PID "${pid || accessionNumber}").`);
+    }
+  }
+
+  const firstImageInfo = await fetchUaiFirstImageInfo(uaiBaseUrl, targetStudyUid);
+  const viewerUrl = buildUaiViewerUrl(uaiBaseUrl, targetStudyUid, firstImageInfo);
+  if (!viewerUrl) {
+    throw new Error("Không tạo được đường dẫn mở uAI-Viewer.");
+  }
+
+  const allTabs = await chrome.tabs.query({});
+  const viewerPrefix = `${uaiBaseUrl.toLowerCase()}/index`;
+  const existingTab = (allTabs || []).find(
+    (t) => t.url && t.url.toLowerCase().startsWith(viewerPrefix)
+  );
+
+  let tabInfo = null;
+  let reused = false;
+  if (existingTab && existingTab.id) {
+    tabInfo = await chrome.tabs.update(existingTab.id, { url: viewerUrl, active: true });
+    if (existingTab.windowId) {
+      await chrome.windows.update(existingTab.windowId, { focused: true }).catch(() => {});
+    }
+    reused = true;
+  } else {
+    tabInfo = await chrome.tabs.create({ url: viewerUrl, active: true });
+  }
+
+  return {
+    viewerUrl,
+    studyUid: targetStudyUid,
+    patientId: selectedStudy?.patient_id || pid,
+    patientName: selectedStudy?.patient_name || "",
+    studyDate: selectedStudy?.study_date || "",
+    studyDescription: selectedStudy?.study_description || "",
+    reused,
+    tabId: tabInfo?.id || null
+  };
+}
 
 // 5.5. Gửi log phản hồi ca bệnh của bác sĩ lên server AutoRIS (VPS)
 async function handleFeedbackSubmission(payload) {

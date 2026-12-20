@@ -25,6 +25,7 @@ const STORAGE_KEYS = {
   LAST_REPORT_TIME: "lastReportTime",
   SYSTEM_PROMPT: "systemPrompt",
   ACTIVE_TARGET_TAB: "autoris_active_target_tab",
+  UAI_BASE_URL: "autoris_uai_base_url",
 
   // Dynamic Clinical Synthesizer (Tải từ VPS)
   SYNTHESIZER_CODE: "clinical_synthesizer_code",
@@ -46,7 +47,8 @@ const ACTIONS = {
   AUTO_APPLY_PACS: "auto_apply_to_ris_editor",
   OPEN_OPTIONS: "open_options",
   CHECK_EXTENSION_UPDATE: "check_extension_update",
-  DOWNLOAD_EXTENSION_UPDATE: "download_extension_update"
+  DOWNLOAD_EXTENSION_UPDATE: "download_extension_update",
+  OPEN_UAI_NODULE_VIEWER: "open_uai_nodule_viewer"
 };
 
 const TIMING = {
@@ -92,6 +94,7 @@ const DEFAULT_CONFIG = {
   aiEndpoint: "https://9router.hoang.qzz.io/v1",
   aiKey: "sk-e8ff53fc363b707a-aj81vz-ff55a6d6",
   aiModel: "gemini-4-hydrogen",
+  uaiBaseUrl: "http://192.168.50.110:30979",
   googleKeysPool: [
     _b64("QVEuQWI4Uk42SjNuS1VVZ0RILUdYTG9wTndPY1VKdkVsdlZfNjEyZXQwa3FvdHo2bFYtS2c="),
     _b64("QVEuQWI4Uk42SXNQalVMbUdXNFY2VU51T2kzN3pXd0xuSzlCdEJ4cElRTnJEcEszU0xyT0E="),
@@ -1043,3 +1046,70 @@ const MODALITY_PROMPT_REGISTRY = {
   ULTRASOUND: RADIOLOGY_SYSTEM_PROMPT,
   CHEST_CT_LUNGRADS: LUNG_RADS_SYSTEM_PROMPT
 };
+
+// =========================================================================
+// 6. HỖ TRỢ MỞ THẲNG CỬA SỔ TÌM NỐT PHỔI uAI TỪ RIS (v2.4.0)
+// =========================================================================
+function selectBestUaiStudy(studies, { studyUid = "", accessionNumber = "" } = {}) {
+  if (!Array.isArray(studies) || studies.length === 0) return null;
+
+  const targetUid = String(studyUid || "").trim().toLowerCase();
+  const targetAcc = String(accessionNumber || "").trim().toLowerCase();
+
+  if (targetUid) {
+    const exactUid = studies.find((s) => String(s?.study_uid || s?.studyUid || "").trim().toLowerCase() === targetUid);
+    if (exactUid) return exactUid;
+  }
+
+  if (targetAcc) {
+    const exactAcc = studies.find((s) => String(s?.accession_number || s?.accessionNum || "").trim().toLowerCase() === targetAcc);
+    if (exactAcc) return exactAcc;
+  }
+
+  const chestLungRegex = /(?:nguc|ngực|phoi|phổi|chest|lung|thorax|ldct)/i;
+  const ctChestMatch = studies.find((s) => {
+    const mod = String(s?.modality || "").trim().toUpperCase();
+    const desc = String(s?.study_description || s?.studyDescription || "").trim();
+    return (mod === "CT" || mod.includes("CT")) && chestLungRegex.test(desc);
+  });
+  if (ctChestMatch) return ctChestMatch;
+
+  const anyCt = studies.find((s) => {
+    const mod = String(s?.modality || "").trim().toUpperCase();
+    return mod === "CT" || mod.includes("CT");
+  });
+  if (anyCt) return anyCt;
+
+  return studies[0];
+}
+
+function buildUaiViewerUrl(baseUrl, studyUid, firstImageInfo = null) {
+  const cleanBase = String(baseUrl || DEFAULT_CONFIG.uaiBaseUrl).trim().replace(/\/+$/, "");
+  const cleanUid = String(studyUid || "").trim();
+  if (!cleanUid) return "";
+
+  const random = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const params = [
+    `StudyUID=${encodeURIComponent(cleanUid)}`,
+    "app=3",
+    `random=${encodeURIComponent(random)}`
+  ];
+
+  const rawPath = firstImageInfo && firstImageInfo.imagePath ? String(firstImageInfo.imagePath).trim() : "";
+  if (rawPath) {
+    // uAI API trả về imagePath đã mã hoá (%2F...), tuyệt đối không mã hoá kép thành %252F
+    const encodedPath = rawPath.includes("%") ? rawPath : encodeURIComponent(rawPath);
+    params.push(`imagePath=${encodedPath}`);
+  }
+
+  const wl = (firstImageInfo && firstImageInfo.wl !== undefined && firstImageInfo.wl !== null && firstImageInfo.wl !== "")
+    ? firstImageInfo.wl
+    : -600;
+  const ww = (firstImageInfo && firstImageInfo.ww !== undefined && firstImageInfo.ww !== null && firstImageInfo.ww !== "")
+    ? firstImageInfo.ww
+    : 1500;
+  params.push(`wl=${encodeURIComponent(String(wl))}`);
+  params.push(`ww=${encodeURIComponent(String(ww))}`);
+
+  return `${cleanBase}/index?${params.join("&")}`;
+}
