@@ -1314,10 +1314,6 @@
         <div class="autoris-preview-box" id="autoris-preview-text">
           <span style="color:#64748b;">🟢 Sẵn sàng: F10 mở uAI tìm nốt • F9 dịch Lung-RADS v2026 sang RIS...</span>
         </div>
-        <label class="autoris-compact-toggle" id="autoris-compact-toggle-wrap" title="Bật để ghi gọn 'kích thước 3×3 mm', ẩn '(đường kính trung bình ... mm)' (vẫn giữ chuẩn Lung-RADS v2026)">
-          <input type="checkbox" id="autoris-chk-compact-size">
-          <span>📏 Mô tả gọn (3×3 mm)</span>
-        </label>
         <div class="autoris-controls">
           <button id="autoris-btn-uai" class="autoris-btn-uai" title="Mở thẳng cửa sổ tìm nốt phổi uAI theo PID ca đang mở trên RIS (Phím tắt: F10 hoặc Alt+U)">
             🔍 Mở uAI tìm nốt (F10)
@@ -1396,37 +1392,7 @@
       }
     });
 
-    // Lắng nghe thay đổi tab active & tuỳ chọn mô tả ngắn gọn từ các tab khác / Popup
-    const chkCompactSize = document.getElementById("autoris-chk-compact-size");
-    const compactWrap = document.getElementById("autoris-compact-toggle-wrap");
-
-    function updateCompactToggleUI(isCompact) {
-      if (chkCompactSize) chkCompactSize.checked = !!isCompact;
-      if (compactWrap) {
-        if (isCompact) compactWrap.classList.add("is-active");
-        else compactWrap.classList.remove("is-active");
-      }
-    }
-
-    if (chkCompactSize) {
-      chrome.storage.local.get([STORAGE_KEYS.COMPACT_NODULE_SIZE], (res) => {
-        const isCompact = res && res[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined
-          ? !!res[STORAGE_KEYS.COMPACT_NODULE_SIZE]
-          : !!DEFAULT_CONFIG.compactNoduleSize;
-        updateCompactToggleUI(isCompact);
-      });
-
-      chkCompactSize.addEventListener("change", () => {
-        const isCompact = !!chkCompactSize.checked;
-        chrome.storage.local.set({ [STORAGE_KEYS.COMPACT_NODULE_SIZE]: isCompact });
-        updateCompactToggleUI(isCompact);
-        const modeHint = isCompact
-          ? '📏 Đã BẬT mô tả gọn ("kích thước 3×3 mm"). Bấm F8 để áp dụng lại cho ca đang mở.'
-          : '📏 Đã TẮT mô tả gọn (ghi kèm đường kính trung bình). Bấm F8 để áp dụng lại cho ca đang mở.';
-        showToast(modeHint);
-      });
-    }
-
+    // Lắng nghe thay đổi tab active từ các tab khác
     try {
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area === "local" && changes[STORAGE_KEYS.ACTIVE_TARGET_TAB]) {
@@ -1437,9 +1403,6 @@
           } else {
             updateTabActiveUI(false);
           }
-        }
-        if (area === "local" && changes[STORAGE_KEYS.COMPACT_NODULE_SIZE]) {
-          updateCompactToggleUI(!!changes[STORAGE_KEYS.COMPACT_NODULE_SIZE].newValue);
         }
       });
     } catch (e) {}
@@ -1861,59 +1824,7 @@
     settingsBtn.style.cssText = "padding:8px 12px; font-size:13px; font-weight:600; color:#4a5568; background:#edf2f7; border:1px solid #cbd5e0; border-radius:6px; cursor:pointer;";
     settingsBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: ACTIONS.OPEN_OPTIONS }));
 
-    const compactPill = document.createElement("label");
-    compactPill.id = "pacs-compact-size-wrap";
-    compactPill.title = "Bật để ghi gọn 'kích thước 3×3 mm', bỏ '(đường kính trung bình ... mm)' (vẫn giữ chuẩn Lung-RADS v2026)";
-    compactPill.style.cssText = "display:inline-flex; align-items:center; gap:5px; padding:7px 10px; font-size:12px; font-weight:600; color:#334155; background:#f8fafc; border:1px solid #cbd5e0; border-radius:6px; cursor:pointer; user-select:none;";
-    const compactChk = document.createElement("input");
-    compactChk.id = "pacs-compact-size-chk";
-    compactChk.type = "checkbox";
-    compactChk.style.cssText = "cursor:pointer; accent-color:#0284c7; margin:0; width:14px; height:14px;";
-    const compactTxt = document.createElement("span");
-    compactTxt.textContent = "📏 Gọn (3×3 mm)";
-    compactPill.appendChild(compactChk);
-    compactPill.appendChild(compactTxt);
-
-    function syncPacsCompactStyle(isCompact) {
-      compactChk.checked = !!isCompact;
-      compactPill.style.background = isCompact ? "#e0f2fe" : "#f8fafc";
-      compactPill.style.borderColor = isCompact ? "#0284c7" : "#cbd5e0";
-      compactPill.style.color = isCompact ? "#0369a1" : "#334155";
-    }
-
-    try {
-      if (isExtensionValid()) {
-        chrome.storage.local.get([STORAGE_KEYS.COMPACT_NODULE_SIZE], (res) => {
-          const isCompact = res && res[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined
-            ? !!res[STORAGE_KEYS.COMPACT_NODULE_SIZE]
-            : !!DEFAULT_CONFIG.compactNoduleSize;
-          syncPacsCompactStyle(isCompact);
-        });
-        if (chrome.storage && chrome.storage.onChanged) {
-          chrome.storage.onChanged.addListener((changes, area) => {
-            if (area === "local" && changes[STORAGE_KEYS.COMPACT_NODULE_SIZE]) {
-              syncPacsCompactStyle(!!changes[STORAGE_KEYS.COMPACT_NODULE_SIZE].newValue);
-            }
-          });
-        }
-      }
-    } catch (e) {}
-
-    compactChk.addEventListener("change", () => {
-      const isCompact = !!compactChk.checked;
-      syncPacsCompactStyle(isCompact);
-      try {
-        if (isExtensionValid()) {
-          chrome.storage.local.set({ [STORAGE_KEYS.COMPACT_NODULE_SIZE]: isCompact });
-        }
-      } catch (e) {}
-      showToast(isCompact
-        ? '📏 Đã BẬT mô tả gọn ("kích thước 3×3 mm")!'
-        : '📏 Đã TẮT mô tả gọn (ghi kèm đường kính trung bình)!');
-    });
-
     container.appendChild(btn);
-    container.appendChild(compactPill);
     container.appendChild(settingsBtn);
 
     if (reportEl.parentNode) {

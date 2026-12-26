@@ -108,43 +108,6 @@
   gap: 6px;
 }
 
-.autoris-compact-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: rgba(30, 41, 59, 0.75);
-  border: 1px solid #334155;
-  border-radius: 7px;
-  padding: 6px 9px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #cbd5e1;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.autoris-compact-toggle:hover {
-  background: #334155;
-  border-color: #38bdf8;
-  color: #f8fafc;
-}
-
-.autoris-compact-toggle input[type="checkbox"] {
-  cursor: pointer;
-  accent-color: #0284c7;
-  width: 14px;
-  height: 14px;
-  margin: 0;
-}
-
-.autoris-compact-toggle.is-active {
-  background: rgba(2, 132, 199, 0.18);
-  border-color: #38bdf8;
-  color: #7dd3fc;
-}
-
 .autoris-btn-uai {
   width: 100%;
   display: flex;

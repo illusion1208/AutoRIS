@@ -9,10 +9,10 @@ Hỗ trợ đồng thời:
 
 ---
 
-## Tính Năng Chính (v2.5.0)
+## Tính Năng Chính (v2.5.1)
 
 1. **Tuỳ Chọn Mô Tả Kích Thước Nốt Ngắn Gọn (`"kích thước 3×3 mm"`)**:
-   - Bật/tắt đồng bộ ở 3 nơi: **Popup Cài đặt**, **thanh công cụ PACS** (`📏 Gọn (3×3 mm)`) và **thanh nổi RIS** (`📏 Mô tả gọn (3×3 mm)`).
+   - Bật/tắt gọn trong **Cài đặt Extension (Popup)**, không chiếm diện tích trên thanh nổi RIS hay thanh công cụ PACS.
    - Mặc định tắt để giữ nguyên `"kích thước 3×3 mm (đường kính trung bình 3 mm)"`. Khi bật, extension chỉ ẩn phần `(đường kính trung bình ... mm)` ở bước xuất cuối sau khi đã tính toán & kiểm định đầy đủ phân độ ACR Lung-RADS v2026; đổi chế độ rồi bấm **`F8`** là áp dụng lại ngay không cần gọi AI.
 
 2. **Mở Thẳng Cửa Sổ Tìm Nốt Phổi uAI Từ RIS (Phím tắt `F10` hoặc `Alt+U`)**:

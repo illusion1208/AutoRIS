@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AutoRIS - PACS Lung-RADS v2026 Translator & RIS Auto-Fill",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "author": "AutoRIS Team",
   "description": "Dịch & chuẩn hoá báo cáo CLVT ngực theo chuẩn ACR Lung-RADS v2026 từ PACS và tự động điền vào RIS",
   "permissions": [
