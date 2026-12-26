@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   SMART_SYNTHESIZE: "autoris_smart_synthesize",
   AUTO_COPY: "autoris_auto_copy",
   PLAY_CHIME: "autoris_play_chime",
+  COMPACT_NODULE_SIZE: "autoris_compact_nodule_size",
   SHOW_FLOATING_BAR: "autoris_show_floating_bar",
   LAST_DICTATION: "autoris_last_dictation",
   LAST_APPLIED_ID: "autoris_last_applied_id",
@@ -88,6 +89,7 @@ const DEFAULT_CONFIG = {
   smartSynthesize: true,
   autoCopy: true,
   playChime: true,
+  compactNoduleSize: false,
   showFloatingBar: true,
   pollIntervalMs: 800,
   connectionMode: "auto",
@@ -563,9 +565,22 @@ function mergeSameLobeSameTierNodules(text) {
 }
 
 /**
+ * Bỏ phần "(đường kính trung bình ... mm)" sau khi đã tính toán & phân độ ACR Lung-RADS v2026
+ */
+function stripMeanDiameterFromReport(reportText) {
+  if (!reportText || typeof reportText !== "string") return reportText || "";
+  let text = reportText.normalize("NFC");
+  text = text.replace(/\s*\(\s*đường\s+kính\s+trung\s+bình\s+[0-9]+(?:[.,][0-9]+)?\s*mm\s*\)/gi, "");
+  text = text
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/[ \t]{2,}/g, " ");
+  return text;
+}
+
+/**
  * Chuẩn hoá toàn bộ báo cáo Lung-RADS (Mô tả + Kết luận)
  */
-function sanitizeLungRADSReport(reportText, rawText = "") {
+function sanitizeLungRADSReport(reportText, rawText = "", options = {}) {
   if (!reportText) return "";
   let text = reportText.normalize("NFC");
 
@@ -1004,6 +1019,10 @@ function sanitizeLungRADSReport(reportText, rawText = "") {
     const cleanKL = sanitizeLungRADSConclusion(klBody);
     return label.trim() + "\n" + cleanKL;
   });
+
+  if (options && options.compactNoduleSize) {
+    text = stripMeanDiameterFromReport(text);
+  }
 
   return text;
 }

@@ -1034,19 +1034,20 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             apk_mtime = int(os.path.getmtime(apk_path)) if os.path.exists(apk_path) else 0
 
             # Đọc version trực tiếp từ manifest.json trước
-            ext_ver = "2.4.0"
+            ext_ver = "2.5.0"
             manifest_path = os.path.join(BASE_DIR, "chrome_extension", "manifest.json")
             if os.path.exists(manifest_path):
                 try:
                     with open(manifest_path, "r", encoding="utf-8") as mf:
                         mdata = json.load(mf)
-                        ext_ver = mdata.get("version", "2.4.0")
+                        ext_ver = mdata.get("version", "2.5.0")
                 except Exception:
                     pass
 
             # Tìm file zip tương ứng với version hoặc file zip mới nhất
             ext_candidates = [
                 f"autoris-extension-v{ext_ver}.zip",
+                "autoris-extension-v2.5.0.zip",
                 "autoris-extension-v2.4.0.zip",
                 "autoris-extension-v2.3.0.zip",
                 "autoris-extension-v2.2.0.zip",
@@ -1117,7 +1118,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
                     "file_size": ext_size,
                     "updated_at": ext_mtime,
                     "synthesizer_version": synth_ver,
-                    "release_notes": "v2.4.0: Thêm nút & phím tắt F10 / Alt+U trên RIS mở thẳng cửa sổ tìm nốt phổi uAI (app=3) theo PID ca đang mở, tự tái sử dụng tab viewer đang mở và tự tick chọn tab RIS nhận kết quả F9",
+                    "release_notes": "v2.5.0: Thêm công tắc bật/tắt mô tả kích thước nốt ngắn gọn ('kích thước 3×3 mm', ẩn '(đường kính trung bình ... mm)') đồng bộ giữa Popup, PACS và thanh nổi RIS — giữ nguyên 100% độ chính xác phân độ ACR Lung-RADS v2026",
                     "force_update": False
                 }
             }
@@ -1337,6 +1338,7 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             # Nếu file không tồn tại, tìm các file zip dự phòng mới nhất
             if not os.path.exists(zip_path):
                 candidates = [
+                    "autoris-extension-v2.5.0.zip",
                     "autoris-extension-v2.4.0.zip",
                     "autoris-extension-v2.3.0.zip",
                     "autoris-extension-v2.2.0.zip",

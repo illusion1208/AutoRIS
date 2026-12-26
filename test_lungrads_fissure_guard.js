@@ -422,6 +422,68 @@ Hình ảnh nốt đặc thuỳ dưới phổi trái (Lung-RADS 3). Nốt kính 
   assert.strictEqual(sanitizeLungRADSReport(sample, ""), ClinicalSynthesizer.sanitizeLungRADSReport(sample, ""), "defaults.js và ClinicalSynthesizer phải khớp nhau 100%");
 });
 
+// Case 31: Compact nodule size OFF (default) keeps mean diameter
+runTest("Compact Size #31: Mặc định (compactNoduleSize: false) giữ nguyên '(đường kính trung bình 3 mm)'", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 3×3 mm (đường kính trung bình 3 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: trường phổi sáng đều. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ trên phổi phải (Lung-RADS 2).`;
+  const resDefault = sanitizeLungRADSReport(aiReport, "");
+  const resFalse = sanitizeLungRADSReport(aiReport, "", { compactNoduleSize: false });
+  assert(resDefault.includes("kích thước 3×3 mm (đường kính trung bình 3 mm)."), "Mặc định phải giữ đường kính trung bình");
+  assert(resFalse.includes("kích thước 3×3 mm (đường kính trung bình 3 mm)."), "compactNoduleSize: false phải giữ đường kính trung bình");
+  assert(defaultsCode.includes('COMPACT_NODULE_SIZE: "autoris_compact_nodule_size"'), "Thiếu STORAGE_KEYS.COMPACT_NODULE_SIZE");
+  assert(defaultsCode.includes("compactNoduleSize: false"), "Thiếu DEFAULT_CONFIG.compactNoduleSize: false");
+});
+
+// Case 32: Compact nodule size ON removes mean diameter cleanly without losing punctuation or newlines
+runTest("Compact Size #32: Bật compactNoduleSize rút gọn 'kích thước 3×3 mm' giữ nguyên dấu phẩy, xuống dòng và nốt vôi hoá", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt đặc kích thước 3×3 mm (đường kính trung bình 3 mm). Thuỳ dưới có 1 nốt đặc kích thước 7×5 mm (đường kính trung bình 6 mm), co kéo màng phổi. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ giữa có 1 nốt vôi hoá kích thước 4×4 mm. Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi phải (Lung-RADS 3). Nốt đặc thuỳ trên phổi phải (Lung-RADS 2). Nốt vôi hoá phổi trái (Lung-RADS 1).`;
+  const compact = sanitizeLungRADSReport(aiReport, "", { compactNoduleSize: true });
+  assert(compact.includes("kích thước 3×3 mm."), "Phải rút gọn 3×3 mm.");
+  assert(compact.includes("kích thước 7×5 mm, co kéo màng phổi."), "Phải giữ đúng dấu phẩy ngay sau mm");
+  assert(compact.includes("1 nốt vôi hoá kích thước 4×4 mm."), "Nốt vôi hoá không bị ảnh hưởng");
+  assert(!/đường\s+kính\s+trung\s+bình/i.test(compact), "Không được còn cụm đường kính trung bình");
+  assert(compact.includes("\n-- Phổi trái:"), "Phải giữ nguyên xuống dòng trước Phổi trái");
+  assert(compact.includes("\nKết luận:\n"), "Phải giữ nguyên xuống dòng trước Kết luận");
+});
+
+// Case 33: Compact nodule size ON still enforces Lung-RADS v2026 rules accurately
+runTest("Compact Size #33: Bật compactNoduleSize vẫn kiểm định chính xác biên ACR Lung-RADS v2026 (6×5 -> 3, pGGN 4×3 -> 1, 15×14 -> 4B)", () => {
+  const aiReport = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 3.5 mm). Thuỳ giữa có 1 nốt đặc kích thước 6×5 mm (đường kính trung bình 5.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ dưới có 1 nốt đặc kích thước 15×14 mm (đường kính trung bình 14.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi trái (Lung-RADS 4A). Nốt đặc thuỳ giữa phổi phải (Lung-RADS 2). Nốt kính mờ thuỳ trên phổi phải (Lung-RADS 2).`;
+  const compact = sanitizeLungRADSReport(aiReport, "", { compactNoduleSize: true });
+  assert(compact.includes("kích thước 4×3 mm."), "pGGN 4×3 mm gọn");
+  assert(compact.includes("kích thước 6×5 mm."), "Solid 6×5 mm gọn");
+  assert(compact.includes("kích thước 15×14 mm."), "Solid 15×14 mm gọn");
+  assert(compact.includes("(Lung-RADS 4B)"), "15×14 mm vẫn phải nâng lên Lung-RADS 4B");
+  assert(compact.includes("kính mờ thuỳ trên phổi phải (Lung-RADS 1)"), "pGGN 4×3 mm vẫn phải hạ về Lung-RADS 1");
+  assert(!/đường\s+kính\s+trung\s+bình/i.test(compact), "Không được còn đường kính trung bình");
+});
+
+// Case 34: Parity check between defaults.js and ClinicalSynthesizer in compact mode
+runTest("Compact Size #34: defaults.js và ClinicalSynthesizer đồng bộ 100% khi bật compactNoduleSize", () => {
+  const sample = `-- Phổi phải: Thuỳ trên có 1 nốt kính mờ kích thước 4×3 mm (đường kính trung bình 3.5 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+-- Phổi trái: Thuỳ dưới có 1 nốt đặc kích thước 3×3 mm (đường kính trung bình 3 mm). Không thấy dày tổ chức kẽ, không thấy giãn phế quản, phế nang.
+Kết luận:
+Hình ảnh nốt đặc thuỳ dưới phổi trái (Lung-RADS 2). Nốt kính mờ thuỳ trên phổi phải (Lung-RADS 2).`;
+  assert.strictEqual(
+    sanitizeLungRADSReport(sample, "", { compactNoduleSize: true }),
+    ClinicalSynthesizer.sanitizeLungRADSReport(sample, "", { compactNoduleSize: true }),
+    "defaults.js và ClinicalSynthesizer phải khớp nhau 100% ở chế độ gọn"
+  );
+  assert.strictEqual(
+    stripMeanDiameterFromReport("kích thước 3×3 mm (đường kính trung bình 3 mm)."),
+    ClinicalSynthesizer.stripMeanDiameterFromReport("kích thước 3×3 mm (đường kính trung bình 3 mm)."),
+    "stripMeanDiameterFromReport phải khớp nhau"
+  );
+});
+
 console.log("======================================================");
 console.log(`KẾT QUẢ KIỂM THỬ: ${passed}/${total} test cases passed.`);
 if (passed === total) {

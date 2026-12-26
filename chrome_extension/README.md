@@ -9,9 +9,13 @@ Hỗ trợ đồng thời:
 
 ---
 
-## Tính Năng Chính (v2.4.0)
+## Tính Năng Chính (v2.5.0)
 
-1. **Mở Thẳng Cửa Sổ Tìm Nốt Phổi uAI Từ RIS (Phím tắt `F10` hoặc `Alt+U`)**:
+1. **Tuỳ Chọn Mô Tả Kích Thước Nốt Ngắn Gọn (`"kích thước 3×3 mm"`)**:
+   - Bật/tắt đồng bộ ở 3 nơi: **Popup Cài đặt**, **thanh công cụ PACS** (`📏 Gọn (3×3 mm)`) và **thanh nổi RIS** (`📏 Mô tả gọn (3×3 mm)`).
+   - Mặc định tắt để giữ nguyên `"kích thước 3×3 mm (đường kính trung bình 3 mm)"`. Khi bật, extension chỉ ẩn phần `(đường kính trung bình ... mm)` ở bước xuất cuối sau khi đã tính toán & kiểm định đầy đủ phân độ ACR Lung-RADS v2026; đổi chế độ rồi bấm **`F8`** là áp dụng lại ngay không cần gọi AI.
+
+2. **Mở Thẳng Cửa Sổ Tìm Nốt Phổi uAI Từ RIS (Phím tắt `F10` hoặc `Alt+U`)**:
    - Đọc tự động PID (cùng `accessionNumber` / `StudyUID` nếu có) của ca đang mở trên RIS qua bộ quét đa tầng (`selection` → URL → selector → label kề cạnh → regex → dòng bảng chọn → clipboard/hộp nhập tay dự phòng).
    - Tra cứu trực tiếp API nội bộ uAI (`http://192.168.50.110:30979/api/pa/new_study_list` & `get_first_image_info`) và mở thẳng cửa sổ **CT Pulmonary Nodules (`app=3`)**, tự động tái sử dụng tab `/index` đang mở để không đẻ thêm hàng chục tab.
 

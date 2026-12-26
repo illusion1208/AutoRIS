@@ -1406,13 +1406,23 @@
       return text;
     },
 
+    stripMeanDiameterFromReport(reportText) {
+      if (!reportText || typeof reportText !== "string") return reportText || "";
+      let text = reportText.normalize("NFC");
+      text = text.replace(/\s*\(\s*đường\s+kính\s+trung\s+bình\s+[0-9]+(?:[.,][0-9]+)?\s*mm\s*\)/gi, "");
+      text = text
+        .replace(/[ \t]+([.,;:!?])/g, "$1")
+        .replace(/[ \t]{2,}/g, " ");
+      return text;
+    },
+
     /**
      * Chuẩn hoá toàn bộ báo cáo Lung-RADS v2026 (Mô tả + Kết luận)
      * - Tự động làm tròn trục dài/trục ngắn và đường kính trung bình đến số nguyên mm gần nhất
      * - Không kết luận nếu không mô tả: dày màng phổi khu trú
      * - Đồng bộ 2 chiều nốt vôi hoá và nốt ở rãnh liên thuỳ (oblique fissure, horizontal fissure)
      */
-    sanitizeLungRADSReport(reportText, rawText = "") {
+    sanitizeLungRADSReport(reportText, rawText = "", options = {}) {
       if (!reportText) return "";
       let text = reportText.normalize("NFC");
 
@@ -1830,10 +1840,14 @@
         });
       }
 
+      if (options && options.compactNoduleSize) {
+        text = this.stripMeanDiameterFromReport(text);
+      }
+
       return text;
     },
 
-    version: 1797600000
+    version: 1798245000
   };
 
   const ModalityDetector = {

@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const autoApplyCheck = document.getElementById("auto-apply");
   const showFloatingBarCheck = document.getElementById("show-floating-bar");
   const playChimeCheck = document.getElementById("play-chime");
+  const compactNoduleSizeCheck = document.getElementById("compact-nodule-size");
   const statusBadge = document.getElementById("server-status-badge");
 
   const modeSelect = document.getElementById("connection-mode");
@@ -33,6 +34,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     STORAGE_KEYS.AUTO_APPLY,
     STORAGE_KEYS.SHOW_FLOATING_BAR,
     STORAGE_KEYS.PLAY_CHIME,
+    STORAGE_KEYS.COMPACT_NODULE_SIZE,
     STORAGE_KEYS.CONNECTION_MODE,
     STORAGE_KEYS.GOOGLE_KEYS_POOL,
     STORAGE_KEYS.AI_API_KEY
@@ -41,6 +43,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   autoApplyCheck.checked = stored[STORAGE_KEYS.AUTO_APPLY] !== undefined ? stored[STORAGE_KEYS.AUTO_APPLY] : DEFAULT_CONFIG.autoApply;
   showFloatingBarCheck.checked = stored[STORAGE_KEYS.SHOW_FLOATING_BAR] !== undefined ? stored[STORAGE_KEYS.SHOW_FLOATING_BAR] : DEFAULT_CONFIG.showFloatingBar;
   playChimeCheck.checked = stored[STORAGE_KEYS.PLAY_CHIME] !== undefined ? stored[STORAGE_KEYS.PLAY_CHIME] : DEFAULT_CONFIG.playChime;
+  if (compactNoduleSizeCheck) {
+    compactNoduleSizeCheck.checked = stored[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined ? stored[STORAGE_KEYS.COMPACT_NODULE_SIZE] : DEFAULT_CONFIG.compactNoduleSize;
+  }
 
   if (modeSelect) {
     modeSelect.value = stored[STORAGE_KEYS.CONNECTION_MODE] || DEFAULT_CONFIG.connectionMode;
@@ -122,16 +127,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Tự động lưu cấu hình mỗi khi bật/tắt switch
   const saveOptions = () => {
-    chrome.storage.local.set({
+    const toSave = {
       [STORAGE_KEYS.AUTO_APPLY]: autoApplyCheck.checked,
       [STORAGE_KEYS.SHOW_FLOATING_BAR]: showFloatingBarCheck.checked,
       [STORAGE_KEYS.PLAY_CHIME]: playChimeCheck.checked
-    });
+    };
+    if (compactNoduleSizeCheck) {
+      toSave[STORAGE_KEYS.COMPACT_NODULE_SIZE] = compactNoduleSizeCheck.checked;
+    }
+    chrome.storage.local.set(toSave);
   };
 
   autoApplyCheck.addEventListener("change", saveOptions);
   showFloatingBarCheck.addEventListener("change", saveOptions);
   playChimeCheck.addEventListener("change", saveOptions);
+  if (compactNoduleSizeCheck) {
+    compactNoduleSizeCheck.addEventListener("change", saveOptions);
+  }
 
   // Kiểm tra kết nối máy chủ AutoRIS
   function checkConnection() {

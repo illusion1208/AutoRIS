@@ -9,6 +9,7 @@
   const TOAST_ID = "autoris-translate-toast";
 
   let lastInputText = "";
+  let lastCanonicalReport = "";
   let lastSynthesizedReport = "";
   let lastAppliedReportTime = 0;
   let observerTimer = null;
@@ -266,6 +267,26 @@
     return str.replace(/[&<>'"]/g, tag => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
     }[tag] || tag));
+  }
+
+  async function getCompactNoduleSizeSetting() {
+    try {
+      if (!isExtensionValid()) return !!DEFAULT_CONFIG.compactNoduleSize;
+      const stored = await chrome.storage.local.get([STORAGE_KEYS.COMPACT_NODULE_SIZE]);
+      return stored[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined
+        ? !!stored[STORAGE_KEYS.COMPACT_NODULE_SIZE]
+        : !!DEFAULT_CONFIG.compactNoduleSize;
+    } catch (e) {
+      return !!DEFAULT_CONFIG.compactNoduleSize;
+    }
+  }
+
+  function formatLungReportOutput(canonicalReport, compactMode) {
+    if (!canonicalReport) return canonicalReport;
+    if (compactMode && typeof stripMeanDiameterFromReport === "function") {
+      return stripMeanDiameterFromReport(canonicalReport);
+    }
+    return canonicalReport;
   }
 
   // =========================================================================
@@ -1293,6 +1314,10 @@
         <div class="autoris-preview-box" id="autoris-preview-text">
           <span style="color:#64748b;">🟢 Sẵn sàng: F10 mở uAI tìm nốt • F9 dịch Lung-RADS v2026 sang RIS...</span>
         </div>
+        <label class="autoris-compact-toggle" id="autoris-compact-toggle-wrap" title="Bật để ghi gọn 'kích thước 3×3 mm', ẩn '(đường kính trung bình ... mm)' (vẫn giữ chuẩn Lung-RADS v2026)">
+          <input type="checkbox" id="autoris-chk-compact-size">
+          <span>📏 Mô tả gọn (3×3 mm)</span>
+        </label>
         <div class="autoris-controls">
           <button id="autoris-btn-uai" class="autoris-btn-uai" title="Mở thẳng cửa sổ tìm nốt phổi uAI theo PID ca đang mở trên RIS (Phím tắt: F10 hoặc Alt+U)">
             🔍 Mở uAI tìm nốt (F10)
@@ -1371,7 +1396,37 @@
       }
     });
 
-    // Lắng nghe thay đổi tab active từ các tab khác
+    // Lắng nghe thay đổi tab active & tuỳ chọn mô tả ngắn gọn từ các tab khác / Popup
+    const chkCompactSize = document.getElementById("autoris-chk-compact-size");
+    const compactWrap = document.getElementById("autoris-compact-toggle-wrap");
+
+    function updateCompactToggleUI(isCompact) {
+      if (chkCompactSize) chkCompactSize.checked = !!isCompact;
+      if (compactWrap) {
+        if (isCompact) compactWrap.classList.add("is-active");
+        else compactWrap.classList.remove("is-active");
+      }
+    }
+
+    if (chkCompactSize) {
+      chrome.storage.local.get([STORAGE_KEYS.COMPACT_NODULE_SIZE], (res) => {
+        const isCompact = res && res[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined
+          ? !!res[STORAGE_KEYS.COMPACT_NODULE_SIZE]
+          : !!DEFAULT_CONFIG.compactNoduleSize;
+        updateCompactToggleUI(isCompact);
+      });
+
+      chkCompactSize.addEventListener("change", () => {
+        const isCompact = !!chkCompactSize.checked;
+        chrome.storage.local.set({ [STORAGE_KEYS.COMPACT_NODULE_SIZE]: isCompact });
+        updateCompactToggleUI(isCompact);
+        const modeHint = isCompact
+          ? '📏 Đã BẬT mô tả gọn ("kích thước 3×3 mm"). Bấm F8 để áp dụng lại cho ca đang mở.'
+          : '📏 Đã TẮT mô tả gọn (ghi kèm đường kính trung bình). Bấm F8 để áp dụng lại cho ca đang mở.';
+        showToast(modeHint);
+      });
+    }
+
     try {
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area === "local" && changes[STORAGE_KEYS.ACTIVE_TARGET_TAB]) {
@@ -1382,6 +1437,9 @@
           } else {
             updateTabActiveUI(false);
           }
+        }
+        if (area === "local" && changes[STORAGE_KEYS.COMPACT_NODULE_SIZE]) {
+          updateCompactToggleUI(!!changes[STORAGE_KEYS.COMPACT_NODULE_SIZE].newValue);
         }
       });
     } catch (e) {}
@@ -1401,6 +1459,7 @@
       const store = await chrome.storage.local.get([
         STORAGE_KEYS.LAST_REPORT,
         STORAGE_KEYS.LAST_REPORT_TIME,
+        STORAGE_KEYS.COMPACT_NODULE_SIZE,
         "autoris_last_report_study_fingerprint"
       ]);
       const lastRepTime = store[STORAGE_KEYS.LAST_REPORT_TIME] || 0;
@@ -1413,12 +1472,18 @@
         showToast("⚠️ Báo cáo đã lưu thuộc về ca bệnh khác. Không thể điền vào ca này!", true);
         return;
       }
-      const pacsReport = !isStale ? (lastSynthesizedReport || store[STORAGE_KEYS.LAST_REPORT]) : null;
+      const compactMode = store[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined
+        ? !!store[STORAGE_KEYS.COMPACT_NODULE_SIZE]
+        : !!DEFAULT_CONFIG.compactNoduleSize;
+      const canonical = !isStale ? (lastCanonicalReport || store[STORAGE_KEYS.LAST_REPORT] || lastSynthesizedReport) : null;
+      const pacsReport = formatLungReportOutput(canonical, compactMode);
 
       if (pacsReport && editor) {
+        if (canonical) lastCanonicalReport = canonical;
+        lastSynthesizedReport = pacsReport;
         applySynthesizedReportToRISEditor(editor, pacsReport);
         playChimeSound();
-        showToast("✅ Đã điền lại kết quả Lung-RADS vào RIS!");
+        showToast(compactMode ? "✅ Đã điền lại (chế độ gọn 3×3 mm) vào RIS!" : "✅ Đã điền lại kết quả Lung-RADS vào RIS!");
         return;
       }
 
@@ -1668,25 +1733,32 @@
       return;
     }
 
-    if (currentText === lastInputText && lastSynthesizedReport) {
-      await copyToClipboard(lastSynthesizedReport);
+    if (currentText === lastInputText && (lastCanonicalReport || lastSynthesizedReport)) {
+      const compactMode = await getCompactNoduleSizeSetting();
+      const canonical = lastCanonicalReport || lastSynthesizedReport;
+      const displayText = formatLungReportOutput(canonical, compactMode);
+      lastCanonicalReport = canonical;
+      lastSynthesizedReport = displayText;
+      await copyToClipboard(displayText);
       const now = Date.now();
       chrome.storage.local.set({
-        [STORAGE_KEYS.LAST_REPORT]: lastSynthesizedReport,
+        [STORAGE_KEYS.LAST_REPORT]: canonical,
         [STORAGE_KEYS.LAST_REPORT_TIME]: now
       });
-      // Phát sóng lại ngay lập tức sang các tab RIS để điền lại
+      // Phát sóng lại bản chuẩn sang các tab RIS để RIS tự format theo tuỳ chọn
       chrome.runtime.sendMessage({
         action: "BROADCAST_PACS",
         payload: {
-          report: lastSynthesizedReport,
+          report: canonical,
           rawText: currentText,
           timestamp: now
         }
       });
       btn.innerHTML = `✅ Đã điền vào RIS & Copy!`;
       btn.style.backgroundColor = "#38a169";
-      showToast("📋 Đã gửi lại kết quả sang RIS & copy vào clipboard (Ctrl+V)!");
+      showToast(compactMode
+        ? "📋 Đã gửi lại kết quả (gọn 3×3 mm) sang RIS & copy vào clipboard!"
+        : "📋 Đã gửi lại kết quả sang RIS & copy vào clipboard (Ctrl+V)!");
       return;
     }
 
@@ -1736,10 +1808,13 @@
       });
 
       clearInterval(countInterval);
-      const cleanSynthesized = await SynthesizerBridge.sanitizeLungRADSReport(synthesized, currentText);
-      await copyToClipboard(cleanSynthesized);
+      const canonicalSynthesized = await SynthesizerBridge.sanitizeLungRADSReport(synthesized, currentText);
+      const compactMode = await getCompactNoduleSizeSetting();
+      const displaySynthesized = formatLungReportOutput(canonicalSynthesized, compactMode);
+      await copyToClipboard(displaySynthesized);
       lastInputText = currentText;
-      lastSynthesizedReport = cleanSynthesized;
+      lastCanonicalReport = canonicalSynthesized;
+      lastSynthesizedReport = displaySynthesized;
 
       btn.disabled = false;
       btn.innerHTML = `✅ Đã điền vào RIS & Copy!`;
@@ -1786,7 +1861,59 @@
     settingsBtn.style.cssText = "padding:8px 12px; font-size:13px; font-weight:600; color:#4a5568; background:#edf2f7; border:1px solid #cbd5e0; border-radius:6px; cursor:pointer;";
     settingsBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: ACTIONS.OPEN_OPTIONS }));
 
+    const compactPill = document.createElement("label");
+    compactPill.id = "pacs-compact-size-wrap";
+    compactPill.title = "Bật để ghi gọn 'kích thước 3×3 mm', bỏ '(đường kính trung bình ... mm)' (vẫn giữ chuẩn Lung-RADS v2026)";
+    compactPill.style.cssText = "display:inline-flex; align-items:center; gap:5px; padding:7px 10px; font-size:12px; font-weight:600; color:#334155; background:#f8fafc; border:1px solid #cbd5e0; border-radius:6px; cursor:pointer; user-select:none;";
+    const compactChk = document.createElement("input");
+    compactChk.id = "pacs-compact-size-chk";
+    compactChk.type = "checkbox";
+    compactChk.style.cssText = "cursor:pointer; accent-color:#0284c7; margin:0; width:14px; height:14px;";
+    const compactTxt = document.createElement("span");
+    compactTxt.textContent = "📏 Gọn (3×3 mm)";
+    compactPill.appendChild(compactChk);
+    compactPill.appendChild(compactTxt);
+
+    function syncPacsCompactStyle(isCompact) {
+      compactChk.checked = !!isCompact;
+      compactPill.style.background = isCompact ? "#e0f2fe" : "#f8fafc";
+      compactPill.style.borderColor = isCompact ? "#0284c7" : "#cbd5e0";
+      compactPill.style.color = isCompact ? "#0369a1" : "#334155";
+    }
+
+    try {
+      if (isExtensionValid()) {
+        chrome.storage.local.get([STORAGE_KEYS.COMPACT_NODULE_SIZE], (res) => {
+          const isCompact = res && res[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined
+            ? !!res[STORAGE_KEYS.COMPACT_NODULE_SIZE]
+            : !!DEFAULT_CONFIG.compactNoduleSize;
+          syncPacsCompactStyle(isCompact);
+        });
+        if (chrome.storage && chrome.storage.onChanged) {
+          chrome.storage.onChanged.addListener((changes, area) => {
+            if (area === "local" && changes[STORAGE_KEYS.COMPACT_NODULE_SIZE]) {
+              syncPacsCompactStyle(!!changes[STORAGE_KEYS.COMPACT_NODULE_SIZE].newValue);
+            }
+          });
+        }
+      }
+    } catch (e) {}
+
+    compactChk.addEventListener("change", () => {
+      const isCompact = !!compactChk.checked;
+      syncPacsCompactStyle(isCompact);
+      try {
+        if (isExtensionValid()) {
+          chrome.storage.local.set({ [STORAGE_KEYS.COMPACT_NODULE_SIZE]: isCompact });
+        }
+      } catch (e) {}
+      showToast(isCompact
+        ? '📏 Đã BẬT mô tả gọn ("kích thước 3×3 mm")!'
+        : '📏 Đã TẮT mô tả gọn (ghi kèm đường kính trung bình)!');
+    });
+
     container.appendChild(btn);
+    container.appendChild(compactPill);
     container.appendChild(settingsBtn);
 
     if (reportEl.parentNode) {
@@ -1956,14 +2083,34 @@
 
         (async () => {
           try {
-            const report = await SynthesizerBridge.sanitizeLungRADSReport(msg.report, msg.rawText || "");
+            const canonicalReport = await SynthesizerBridge.sanitizeLungRADSReport(msg.report, msg.rawText || "");
             const reportTime = msg.timestamp || Date.now();
-            if (!report || reportTime < lastAppliedReportTime) {
+            if (!canonicalReport || reportTime < lastAppliedReportTime) {
               sendResponse({ received: false, reason: "stale_report" });
               return;
             }
 
+            // Kiểm tra cài đặt Auto Apply, Play Chime & Compact Nodule Size từ Storage
+            let isAutoApplyEnabled = true;
+            let playChime = true;
+            let compactMode = !!DEFAULT_CONFIG.compactNoduleSize;
+            try {
+              const cfg = await chrome.storage.local.get([
+                STORAGE_KEYS.AUTO_APPLY,
+                STORAGE_KEYS.PLAY_CHIME,
+                STORAGE_KEYS.COMPACT_NODULE_SIZE
+              ]);
+              if (cfg[STORAGE_KEYS.AUTO_APPLY] === false) isAutoApplyEnabled = false;
+              if (cfg[STORAGE_KEYS.PLAY_CHIME] === false) playChime = false;
+              if (cfg[STORAGE_KEYS.COMPACT_NODULE_SIZE] !== undefined) {
+                compactMode = !!cfg[STORAGE_KEYS.COMPACT_NODULE_SIZE];
+              }
+            } catch (e) {}
+
+            const report = formatLungReportOutput(canonicalReport, compactMode);
+
             lastAppliedReportTime = reportTime;
+            lastCanonicalReport = canonicalReport;
             lastSynthesizedReport = report;
             if (msg.rawText) {
               lastInputText = msg.rawText;
@@ -1987,15 +2134,6 @@
                 return;
               }
             }
-
-            // Kiểm tra cài đặt Auto Apply & Play Chime từ Storage
-            let isAutoApplyEnabled = true;
-            let playChime = true;
-            try {
-              const cfg = await chrome.storage.local.get([STORAGE_KEYS.AUTO_APPLY, STORAGE_KEYS.PLAY_CHIME]);
-              if (cfg[STORAGE_KEYS.AUTO_APPLY] === false) isAutoApplyEnabled = false;
-              if (cfg[STORAGE_KEYS.PLAY_CHIME] === false) playChime = false;
-            } catch (e) {}
 
             if (!isAutoApplyEnabled) {
               showToast("ℹ️ Auto Apply đang tắt. Bấm F8 để điền kết quả PACS vào RIS!");
